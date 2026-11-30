@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import QRCode from 'qrcode';
 import {
   FaArrowDown,
@@ -9,27 +9,34 @@ import {
   FaChevronRight,
   FaCopy,
   FaCog,
-  FaCreditCard,
   FaEthereum,
+  FaExchangeAlt,
   FaExternalLinkAlt,
   FaHome,
+  FaHistory,
   FaPaperPlane,
   FaInfoCircle,
+  FaImage,
   FaPlus,
+  FaRegStar,
+  FaSearch,
   FaShareAlt,
+  FaStar,
   FaWallet,
 } from 'react-icons/fa';
 import {
   CHAIN,
   ETHEREUM_MAINNET,
-  connectMetaMaskWallet,
   createBrowserWallet,
   downloadWalletBackup,
   estimateCydTransfer,
   estimateEthTransfer,
+  estimateEthereumTokenTransfer,
+  formatAssetUnits,
   formatCydUnits,
   formatEthUnits,
   getCydBalance,
+  getEthereumTokenBalance,
   getMainnetEthBalance,
   getRecentCydHistory,
   getSepoliaEthBalance,
@@ -37,22 +44,89 @@ import {
   getIndexedHistory,
   importBrowserWallet,
   importBrowserWalletFromPhrase,
-  reconnectMetaMaskWallet,
-  restoreBrowserWalletSession,
   sendEth,
+  sendEthereumToken,
   sendCyd,
   shorten,
   unlockBrowserWallet,
 } from '../../../src/shared/sepolia.js';
-import { createCydPaymentUrl } from '../../../src/shared/payment-request.js';
+import {
+  ETHEREUM_ERC20_ASSETS,
+  getEthereumErc20Asset,
+} from '../../../src/shared/ethereum-assets.js';
+import {
+  isBitcoinWalletAsset,
+  isDogecoinWalletAsset,
+  isSolanaWalletAsset,
+  isUtxoWalletAsset,
+  isAvalancheWalletAsset,
+  isEthereumMainnetWalletAsset,
+  isSupportedWalletAsset,
+  isTronWalletAsset,
+} from '../../../src/shared/wallet-assets.js';
+import {
+  AVALANCHE_C_CHAIN,
+  estimateAvaxTransfer,
+  formatAvaxUnits,
+  getAvaxBalance,
+  sendAvax,
+} from '../../../src/shared/avalanche.js';
+import {
+  deriveUtxoWalletAddress,
+  estimateUtxoTransfer,
+  formatUtxoUnits,
+  hasValidUtxoWalletMnemonic,
+  getBitcoinBalance,
+  getDogecoinBalance,
+  isValidUtxoAddress,
+  parseUtxoAmount,
+  sendUtxoTransfer,
+  UTXO_NETWORKS,
+} from '../../../src/shared/utxo-wallet.js';
+import {
+  getStoredBitcoinWatchAddress,
+  saveBitcoinWatchAddress,
+} from '../../../src/shared/bitcoin-watch-address.js';
+import {
+  deriveSolanaWalletAddress,
+  estimateSolanaTransfer,
+  formatSolUnits,
+  getSolanaBalance,
+  isValidSolanaAddress,
+  sendSolanaTransfer,
+  SOLANA_MAINNET,
+} from '../../../src/shared/solana-wallet.js';
+import {
+  deriveTronWalletAddress,
+  estimateTronTransfer,
+  formatTronUnits,
+  getTronBalance,
+  hasValidTronWalletMnemonic,
+  isValidTronAddress,
+  sendTronTransfer,
+  TRON_MAINNET,
+} from '../../../src/shared/tron-wallet.js';
 import {
   calculateIndicativeUsdValue,
-  CYD_DEMO_PRICE_USD,
+  fetchCryptoAssetDetails,
+  fetchCryptoPriceHistory,
   fetchCryptoMarketQuotes,
   fetchStockMarketQuotes,
+  CYD_REFERENCE_PRICE_USD,
+  MARKET_CRYPTO_CATALOG,
   MARKET_CRYPTO_FALLBACK_QUOTES,
 } from '../../../src/shared/market-data.js';
+import {
+  DISPLAY_CURRENCIES,
+  fetchUsdExchangeRates,
+} from '../../../src/shared/currency-data.js';
+import {
+  fetchWalletNativeActivity,
+  fetchWalletNfts,
+  fetchWalletTokenActivity,
+} from '../../../src/shared/blockscout-data.js';
 import { mergeTransferHistory } from '../../../src/shared/transfer-history.js';
+import { calculateConnectedPortfolioUsdValue } from '../../../src/shared/portfolio-value.js';
 import { isValidRecoveryPhraseWordCount } from '../../../src/shared/recovery-phrase.js';
 import {
   isStrongWalletPassword,
@@ -63,13 +137,16 @@ import {
   readWalletSession,
   saveWalletSession,
 } from '../../../src/shared/wallet-session.js';
+import { readWalletNames, saveWalletName } from '../../../src/shared/wallet-names.js';
+import { DEMO_NFT_ITEMS } from './demo-nfts.js';
 import {
   MIN_CYD_TRANSFER,
+  parseAssetTransferAmount,
   parseCydTransferAmount,
   parseEthTransferAmount,
 } from '../../../src/shared/transfer-amount.js';
 
-const STOCK_QUOTES_ENDPOINT = import.meta.env.VITE_STOCK_QUOTES_URL
+const MARKET_DATA_WORKER_ENDPOINT = import.meta.env.VITE_STOCK_QUOTES_URL
   || 'https://clayde-stock-quotes.kwwmelvin.workers.dev';
 
 const ASSET_CATALOG = {
@@ -84,29 +161,249 @@ const ASSET_CATALOG = {
     icon: FaEthereum,
     logoClass: 'eth-symbol',
   },
+  ...Object.fromEntries(MARKET_CRYPTO_CATALOG
+    .filter(({ walletAsset, symbol }) => walletAsset && symbol !== 'ETH')
+    .map(({ symbol, name, image }) => [symbol, { name, logo: image }])),
 };
 
-const NFT_EXAMPLES = [
-  { name: 'Aurore #001', collection: 'Clayde Genesis', art: 'aurora' },
-  { name: 'Nébuleuse #017', collection: 'Celestial Artifacts', art: 'nebula' },
-  { name: 'Gardien violet #004', collection: 'Clayde Sentinels', art: 'guardian' },
-  { name: 'Jardin quantique #009', collection: 'Dreamscape', art: 'garden' },
-  { name: 'Voyageur du néant #021', collection: 'Void Explorers', art: 'void' },
+function getWalletAssetTransferFee(asset, fee) {
+  if (isUtxoWalletAsset(asset)) return `${formatUtxoUnits(fee)} ${asset}`;
+  if (isSolanaWalletAsset(asset)) return `${formatSolUnits(fee)} SOL`;
+  if (isTronWalletAsset(asset)) return `${formatTronUnits(fee)} TRX`;
+  if (isAvalancheWalletAsset(asset)) return `${formatAvaxUnits(fee)} AVAX`;
+  return `${formatEthUnits(fee, 18)} ETH`;
+}
+
+function getWalletAssetExplorerUrl(symbol, kind, value) {
+  if (isBitcoinWalletAsset(symbol)) return `${UTXO_NETWORKS.BTC.explorerUrl}/${kind}/${value}`;
+  if (isDogecoinWalletAsset(symbol)) return `${UTXO_NETWORKS.DOGE.explorerUrl}/${kind}/${value}`;
+  if (isSolanaWalletAsset(symbol)) {
+    return `${SOLANA_MAINNET.explorerUrl}/${kind === 'tx' ? 'tx' : 'account'}/${value}`;
+  }
+  if (isTronWalletAsset(symbol)) {
+    return `${TRON_MAINNET.explorerUrl}/${kind === 'tx' ? 'transaction' : 'address'}/${value}`;
+  }
+  if (isAvalancheWalletAsset(symbol)) {
+    return kind === 'tx'
+      ? `${AVALANCHE_C_CHAIN.explorerUrl}/tx/${value}`
+      : `${AVALANCHE_C_CHAIN.explorerUrl}/address/${value}`;
+  }
+  if (isEthereumMainnetWalletAsset(symbol)) {
+    return kind === 'tx'
+      ? `${ETHEREUM_MAINNET.explorerUrl}/tx/${value}`
+      : `${ETHEREUM_MAINNET.explorerUrl}/address/${value}`;
+  }
+  return kind === 'tx'
+    ? `${CHAIN.explorerUrl}?search=${value}`
+    : `${CHAIN.explorerUrl}?search=${value}`;
+}
+
+const NFT_NETWORKS = ['ethereum', 'sepolia'];
+const NFT_NETWORK_NAMES = { ethereum: 'Ethereum Mainnet', sepolia: 'Sepolia' };
+
+function defaultWalletName(address, addresses) {
+  const index = addresses.findIndex((savedAddress) =>
+    savedAddress.toLowerCase() === address.toLowerCase());
+  return `Wallet ${index === -1 ? addresses.length + 1 : index + 1}`;
+}
+
+function getWalletAssetNetworkName(symbol) {
+  if (symbol === 'CYD') return 'Ethereum Sepolia';
+  if (isBitcoinWalletAsset(symbol)) return UTXO_NETWORKS.BTC.name;
+  if (isDogecoinWalletAsset(symbol)) return UTXO_NETWORKS.DOGE.name;
+  if (isSolanaWalletAsset(symbol)) return 'Solana Mainnet';
+  if (isTronWalletAsset(symbol)) return TRON_MAINNET.name;
+  if (isAvalancheWalletAsset(symbol)) return 'Avalanche C-Chain';
+  return isEthereumMainnetWalletAsset(symbol) ? 'Ethereum Mainnet' : 'Réseau non connecté';
+}
+
+const WALLET_NETWORK_OPTIONS = [
+  { network: 'BTC', name: 'Bitcoin Mainnet', asset: 'BTC' },
+  { network: 'ETH', name: 'Ethereum Mainnet', asset: 'ETH' },
+  { network: 'SOL', name: 'Solana Mainnet', asset: 'SOL' },
+  { network: 'TRX', name: 'TRON Mainnet', asset: 'TRX' },
+  { network: 'AVAX', name: 'Avalanche C-Chain', asset: 'AVAX' },
+  { network: 'DOGE', name: 'Dogecoin Mainnet', asset: 'DOGE' },
+  { network: 'CYD', name: 'Ethereum Sepolia · test', asset: 'CYD' },
 ];
+
+function getWalletNetworkValue(asset) {
+  return isEthereumMainnetWalletAsset(asset) ? 'ETH' : asset;
+}
+
+function getWalletAssetForNetwork(network, currentAsset) {
+  if (network === 'ETH' && isEthereumMainnetWalletAsset(currentAsset)) return currentAsset;
+  return WALLET_NETWORK_OPTIONS.find((option) => option.network === network)?.asset || '';
+}
+
+function WalletNetworkSelector({
+  value,
+  onChange,
+  disabled,
+  label = 'Sélectionner un réseau',
+  allowEmpty = false,
+}) {
+  const [isOpen, setIsOpen] = useState(false);
+  const pickerRef = useRef(null);
+  const triggerRef = useRef(null);
+  const selectedNetwork = WALLET_NETWORK_OPTIONS.find(({ network }) => network === value);
+  if (!selectedNetwork && (!allowEmpty || value)) {
+    throw new Error(`Le réseau ${value || 'sélectionné'} n’est pas configuré.`);
+  }
+
+  function handleBlur(event) {
+    if (!event.currentTarget.contains(event.relatedTarget)) setIsOpen(false);
+  }
+
+  function handleKeyDown(event) {
+    if (event.key === 'Escape' && isOpen) {
+      setIsOpen(false);
+      triggerRef.current?.focus();
+    }
+  }
+
+  function selectNetwork(network) {
+    setIsOpen(false);
+    onChange(network);
+    triggerRef.current?.focus();
+  }
+
+  return (
+    <div
+      className="wallet-network-picker"
+      ref={pickerRef}
+      onBlur={handleBlur}
+      onKeyDown={handleKeyDown}
+    >
+      <span className="wallet-network-selector-label" id="wallet-network-label">{label}</span>
+      <button
+        className="wallet-network-trigger"
+        type="button"
+        ref={triggerRef}
+        aria-label={selectedNetwork ? `Réseau sélectionné : ${selectedNetwork.name}` : label}
+        aria-haspopup="listbox"
+        aria-expanded={isOpen}
+        aria-controls="wallet-network-options"
+        disabled={disabled}
+        onClick={() => setIsOpen((open) => !open)}
+      >
+        {selectedNetwork
+          ? <AssetLogo asset={selectedNetwork.asset} className="wallet-network-logo" />
+          : <span className="wallet-network-logo wallet-network-placeholder"><FaPaperPlane /></span>}
+        <span>{selectedNetwork?.name || 'Choisir un réseau'}</span>
+        <FaChevronRight className={`wallet-network-chevron ${isOpen ? 'is-open' : ''}`} aria-hidden="true" />
+      </button>
+      {isOpen && <div
+        className="wallet-network-menu"
+        id="wallet-network-options"
+        role="listbox"
+        aria-labelledby="wallet-network-label"
+      >
+        {WALLET_NETWORK_OPTIONS.map(({ network, name, asset }) => (
+          <button
+            className="wallet-network-option"
+            type="button"
+            role="option"
+            aria-selected={network === value}
+            key={network}
+            onClick={() => selectNetwork(network)}
+          >
+            <AssetLogo asset={asset} className="wallet-network-logo" />
+            <span className="wallet-network-option-name">{name}</span>
+            {network === value && <span className="wallet-network-check" aria-hidden="true">✓</span>}
+          </button>
+        ))}
+      </div>}
+    </div>
+  );
+}
+
+function getWalletAssetAddress(
+  wallet,
+  symbol,
+  fallbackAddress,
+  bitcoinAddress = '',
+  solanaAddress = '',
+  tronAddress = '',
+) {
+  if (isBitcoinWalletAsset(symbol)) return bitcoinAddress;
+  if (isSolanaWalletAsset(symbol)) return solanaAddress;
+  if (isTronWalletAsset(symbol)) return tronAddress;
+  if (!isDogecoinWalletAsset(symbol)) return fallbackAddress;
+  return hasValidUtxoWalletMnemonic(wallet) ? deriveUtxoWalletAddress(wallet, symbol) : '';
+}
+
+function getWalletAssetAddressExplorerUrl(symbol, address) {
+  if (isUtxoWalletAsset(symbol)) return getWalletAssetExplorerUrl(symbol, 'address', address);
+  if (isSolanaWalletAsset(symbol)) return getWalletAssetExplorerUrl(symbol, 'address', address);
+  if (isTronWalletAsset(symbol)) return getWalletAssetExplorerUrl(symbol, 'address', address);
+  if (isAvalancheWalletAsset(symbol)) {
+    return `${AVALANCHE_C_CHAIN.explorerUrl}/address/${address}`;
+  }
+  if (isEthereumMainnetWalletAsset(symbol)) {
+    return `${ETHEREUM_MAINNET.explorerUrl}/address/${address}`;
+  }
+  return `${CHAIN.explorerUrl}?search=${address}`;
+}
+
+function mergeUniqueNfts(existing, incoming) {
+  const items = new Map(existing.map((item) => [item.id, item]));
+  for (const item of incoming) items.set(item.id, item);
+  return Array.from(items.values());
+}
+
+function getDetailAsset(assetId, quotes, stocks) {
+  if (assetId === 'claydecoin') {
+    return {
+      id: 'claydecoin',
+      symbol: 'CYD',
+      name: 'Claydecoin',
+      group: 'tokens',
+      walletAsset: 'CYD',
+      image: `${import.meta.env.BASE_URL}claydecoin-logo.png`,
+      priceUsd: null,
+      change24h: null,
+      sparkline: [],
+      isDemonstration: true,
+      referencePriceUsd: CYD_REFERENCE_PRICE_USD,
+    };
+  }
+
+  const liveAsset = [...quotes, ...stocks].find(({ id }) => id === assetId);
+  if (liveAsset) return liveAsset;
+
+  const catalogAsset = MARKET_CRYPTO_CATALOG.find(({ id }) => id === assetId);
+  return catalogAsset
+    ? { ...catalogAsset, priceUsd: null, change24h: null, sparkline: [] }
+    : null;
+}
 
 function App() {
   const paymentParams = new URLSearchParams(window.location.search);
   const requestedAsset = paymentParams.get('asset');
   const initialAsset = requestedAsset
-    ? ['CYD', 'ETH'].includes(requestedAsset) ? requestedAsset : ''
+      ? isSupportedWalletAsset(requestedAsset) ? requestedAsset : ''
     : paymentParams.has('to') ? 'CYD' : '';
   const initialWalletView = paymentParams.has('to') && initialAsset ? 'send' : 'home';
   const [wallet, setWallet] = useState(null);
   const [sessionRestoring, setSessionRestoring] = useState(true);
-  const [walletSource, setWalletSource] = useState('');
+  const [walletName, setWalletName] = useState('');
   const [account, setAccount] = useState('');
   const [balance, setBalance] = useState('');
   const [ethBalance, setEthBalance] = useState('');
+  const [avaxBalance, setAvaxBalance] = useState('');
+  const [bitcoinBalance, setBitcoinBalance] = useState('');
+  const [dogecoinBalance, setDogecoinBalance] = useState('');
+  const [tronBalance, setTronBalance] = useState('');
+  const [bitcoinWatchAddress, setBitcoinWatchAddress] = useState('');
+  const [bitcoinWatchAddressInput, setBitcoinWatchAddressInput] = useState('');
+  const [bitcoinWatchBalance, setBitcoinWatchBalance] = useState('');
+  const [bitcoinWatchError, setBitcoinWatchError] = useState('');
+  const [bitcoinWatchLoading, setBitcoinWatchLoading] = useState(false);
+  const [solanaBalance, setSolanaBalance] = useState('');
+  const [solanaWalletAddress, setSolanaWalletAddress] = useState('');
+  const [ethereumTokenBalances, setEthereumTokenBalances] = useState({});
+  const [ethereumTokenBalanceErrors, setEthereumTokenBalanceErrors] = useState({});
   const [sepoliaEthBalance, setSepoliaEthBalance] = useState('');
   const [history, setHistory] = useState([]);
   const [historyTotal, setHistoryTotal] = useState(0);
@@ -115,6 +412,10 @@ function App() {
   const [amount, setAmount] = useState(paymentParams.get('amount') || '');
   const [selectedAsset, setSelectedAsset] = useState(initialAsset);
   const [walletView, setWalletView] = useState(initialWalletView);
+  const [detailAssetId, setDetailAssetId] = useState('');
+  const [detailSource, setDetailSource] = useState('home');
+  const [detailQuote, setDetailQuote] = useState(null);
+  const [favoriteAssetIds, setFavoriteAssetIds] = useState([]);
   const [recoveryPhrase, setRecoveryPhrase] = useState('');
   const [recoveryConfirmed, setRecoveryConfirmed] = useState(false);
   const [phraseCopied, setPhraseCopied] = useState(false);
@@ -126,18 +427,37 @@ function App() {
   const [marketQuotes, setMarketQuotes] = useState(MARKET_CRYPTO_FALLBACK_QUOTES);
   const [marketLoading, setMarketLoading] = useState(false);
   const [marketError, setMarketError] = useState('');
+  const [displayCurrency, setDisplayCurrency] = useState('USD');
+  const [exchangeRates, setExchangeRates] = useState({ USD: 1 });
+  const [exchangeRatesLoading, setExchangeRatesLoading] = useState(false);
+  const [exchangeRatesError, setExchangeRatesError] = useState('');
+  const [currencyPreferenceError, setCurrencyPreferenceError] = useState('');
+  const [currencyPreferenceLoaded, setCurrencyPreferenceLoaded] = useState(false);
+  const [exchangeRatesRetry, setExchangeRatesRetry] = useState(0);
   const [stockQuotes, setStockQuotes] = useState([]);
   const [stockLoading, setStockLoading] = useState(false);
   const [stockError, setStockError] = useState('');
+  const [nftItems, setNftItems] = useState([]);
+  const [nftCursors, setNftCursors] = useState({ ethereum: null, sepolia: null });
+  const [nftLoading, setNftLoading] = useState(false);
+  const [nftLoadingMore, setNftLoadingMore] = useState(false);
+  const [nftError, setNftError] = useState('');
+  const [nftRetry, setNftRetry] = useState(0);
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [receiveUrl, setReceiveUrl] = useState('');
+  const [isMobileViewport, setIsMobileViewport] = useState(
+    () => window.matchMedia('(max-width: 760px)').matches,
+  );
   const [qrCode, setQrCode] = useState('');
   const [buyDialogOpen, setBuyDialogOpen] = useState(false);
   const [buyDialogClosing, setBuyDialogClosing] = useState(false);
+  const [tradeMode, setTradeMode] = useState('buy');
+  const [tradeAssetId, setTradeAssetId] = useState('');
+  const [tradeAmount, setTradeAmount] = useState('');
   const [aboutDialogOpen, setAboutDialogOpen] = useState(false);
   const [aboutDialogClosing, setAboutDialogClosing] = useState(false);
   const [isAddingWallet, setIsAddingWallet] = useState(false);
   const [savedWalletAddresses, setSavedWalletAddresses] = useState(getBrowserWalletAddresses);
+  const [savedWalletNames, setSavedWalletNames] = useState({});
   const [selectedWalletAddress, setSelectedWalletAddress] = useState(
     () => getBrowserWalletAddresses()[0] || '',
   );
@@ -150,6 +470,13 @@ function App() {
   const [historyLoading, setHistoryLoading] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [portfolioBalanceError, setPortfolioBalanceError] = useState('');
+  const [avaxBalanceError, setAvaxBalanceError] = useState('');
+  const [bitcoinBalanceError, setBitcoinBalanceError] = useState('');
+  const [dogecoinBalanceError, setDogecoinBalanceError] = useState('');
+  const [solanaBalanceError, setSolanaBalanceError] = useState('');
+  const [tronBalanceError, setTronBalanceError] = useState('');
+  const [cydBalanceError, setCydBalanceError] = useState('');
   const [transactionConfirmation, setTransactionConfirmation] = useState(null);
   const [secretPhraseDialog, setSecretPhraseDialog] = useState('');
   const [secretPhraseWarningAcknowledged, setSecretPhraseWarningAcknowledged] = useState(false);
@@ -159,6 +486,7 @@ function App() {
   const navigationTimer = useRef(null);
   const noticeTimer = useRef(null);
   const sidebarRef = useRef(null);
+  const sidebarVisible = sidebarOpen || (walletView === 'home' && !isMobileViewport);
   const walletRouteHistory = useRef([]);
   const walletRouteRef = useRef({ view: initialWalletView, asset: initialAsset });
   const buyDialogTimer = useRef(null);
@@ -167,28 +495,154 @@ function App() {
   const historyIndexerRequest = useRef(null);
   const historyIndexerOffset = useRef(0);
   const accountRef = useRef('');
-  const activeAssetRef = useRef(initialAsset);
-  const networkSwitchInProgress = useRef(false);
+  const pendingWalletSession = useRef(null);
   const sessionRestoreStarted = useRef(false);
-  const selectedBalanceText = selectedAsset === 'CYD' ? balance : ethBalance;
-  const selectedAssetQuote = marketQuotes.find((quote) =>
-    quote.walletAsset === selectedAsset || quote.symbol === selectedAsset);
-  const selectedAssetUnitPriceUsd = selectedAsset === 'CYD'
-    ? CYD_DEMO_PRICE_USD
-    : selectedAssetQuote?.priceUsd;
-  const balanceUsdValue = calculateIndicativeUsdValue(
-    parseDisplayedBalance(selectedBalanceText),
-    selectedAssetUnitPriceUsd,
+  const detailAsset = detailAssetId ? getDetailAsset(detailAssetId, marketQuotes, stockQuotes) : null;
+  const tradeAsset = tradeAssetId ? getDetailAsset(tradeAssetId, marketQuotes, stockQuotes) : null;
+  const bitcoinWalletAddress = useMemo(() => (
+    hasValidUtxoWalletMnemonic(wallet)
+      ? deriveUtxoWalletAddress(wallet, 'BTC')
+      : ''
+  ), [wallet]);
+  const tronWalletAddress = useMemo(() => (
+    hasValidTronWalletMnemonic(wallet)
+      ? deriveTronWalletAddress(wallet)
+      : ''
+  ), [wallet]);
+  const activeWalletAddress = useMemo(() => {
+    return getWalletAssetAddress(
+      wallet,
+      selectedAsset,
+      account,
+      bitcoinWalletAddress,
+      solanaWalletAddress,
+      tronWalletAddress,
+    );
+  }, [wallet, selectedAsset, account, bitcoinWalletAddress, solanaWalletAddress, tronWalletAddress]);
+  const tradePrice = detailQuote?.id === tradeAssetId && Number.isFinite(detailQuote.priceUsd)
+    ? detailQuote.priceUsd
+    : tradeAsset?.priceUsd;
+  const homeTokenAssets = ['claydecoin', 'bitcoin', 'ethereum']
+    .map((id) => getDetailAsset(id, marketQuotes, stockQuotes))
+    .filter(Boolean);
+  const allTokenAssets = [
+    getDetailAsset('claydecoin', marketQuotes, stockQuotes),
+    ...MARKET_CRYPTO_CATALOG.map(({ id }) => getDetailAsset(id, marketQuotes, stockQuotes)),
+  ].filter((asset) => asset?.walletAsset && isSupportedWalletAsset(asset.walletAsset));
+  const portfolioBalances = {
+    BTC: bitcoinBalance,
+    DOGE: dogecoinBalance,
+    SOL: solanaBalance,
+    TRX: tronBalance,
+    ETH: ethBalance,
+    AVAX: avaxBalance,
+    ...ethereumTokenBalances,
+  };
+  const portfolioBalanceErrors = {
+    BTC: bitcoinBalanceError,
+    DOGE: dogecoinBalanceError,
+    SOL: solanaBalanceError,
+    TRX: tronBalanceError,
+    ETH: portfolioBalanceError,
+    AVAX: avaxBalanceError,
+    ...ethereumTokenBalanceErrors,
+  };
+  const portfolioUsdValue = calculateConnectedPortfolioUsdValue(
+    portfolioBalances,
+    portfolioBalanceErrors,
+    marketQuotes,
   );
+  const portfolioError = portfolioBalanceError
+    || bitcoinBalanceError
+    || dogecoinBalanceError
+    || solanaBalanceError
+    || tronBalanceError
+    || avaxBalanceError
+    || Object.values(ethereumTokenBalanceErrors).find(Boolean)
+    || '';
 
   useEffect(() => {
-    if (sidebarRef.current) sidebarRef.current.inert = !sidebarOpen;
-  }, [sidebarOpen, wallet]);
+    const mediaQuery = window.matchMedia('(max-width: 760px)');
+    const updateViewport = () => setIsMobileViewport(mediaQuery.matches);
+    updateViewport();
+    mediaQuery.addEventListener('change', updateViewport);
+    return () => mediaQuery.removeEventListener('change', updateViewport);
+  }, []);
+
+  useEffect(() => {
+    if (sidebarRef.current) sidebarRef.current.inert = !sidebarVisible;
+  }, [sidebarVisible, wallet]);
+
+  useEffect(() => {
+    try {
+      const savedCurrency = window.localStorage.getItem('clayde.display-currency');
+      if (savedCurrency && DISPLAY_CURRENCIES.some(({ code }) => code === savedCurrency)) {
+        setDisplayCurrency(savedCurrency);
+      } else if (savedCurrency) {
+        setCurrencyPreferenceError('La devise enregistrée n’est pas prise en charge ; USD est utilisé.');
+      }
+    } catch (storageError) {
+      setCurrencyPreferenceError(`La devise préférée n’a pas pu être lue : ${storageError.message}`);
+    } finally {
+      setCurrencyPreferenceLoaded(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!currencyPreferenceLoaded) return;
+    try {
+      window.localStorage.setItem('clayde.display-currency', displayCurrency);
+      setCurrencyPreferenceError('');
+    } catch (storageError) {
+      setCurrencyPreferenceError(`La devise préférée n’a pas pu être enregistrée : ${storageError.message}`);
+    }
+  }, [currencyPreferenceLoaded, displayCurrency]);
+
+  useEffect(() => {
+    let cancelled = false;
+    setExchangeRatesLoading(true);
+    setExchangeRatesError('');
+    fetchUsdExchangeRates()
+      .then(({ rates }) => {
+        if (cancelled) return;
+        setExchangeRates(rates);
+      })
+      .catch((ratesError) => {
+        if (!cancelled) setExchangeRatesError(ratesError.message || 'Impossible de charger les taux de change.');
+      })
+      .finally(() => {
+        if (!cancelled) setExchangeRatesLoading(false);
+      });
+    return () => { cancelled = true; };
+  }, [exchangeRatesRetry]);
+
+  useEffect(() => {
+    try {
+      setSavedWalletNames(readWalletNames(window.localStorage));
+    } catch (nameError) {
+      setError(nameError.message || 'Impossible de lire les noms des portefeuilles.');
+    }
+  }, []);
+
+  useEffect(() => {
+    try {
+      const savedFavorites = window.localStorage.getItem('clayde.favorite-assets');
+      if (savedFavorites === null) return;
+      const favoriteIds = JSON.parse(savedFavorites);
+      if (!Array.isArray(favoriteIds)
+        || !favoriteIds.every((id) => typeof id === 'string' && /^[a-z0-9-]{1,64}$/i.test(id))) {
+        throw new Error('La liste des favoris enregistrée est invalide.');
+      }
+      setFavoriteAssetIds(favoriteIds);
+    } catch (favoriteError) {
+      setError(`Impossible de lire les favoris : ${favoriteError.message}`);
+    }
+  }, []);
 
   const refreshMarketQuotes = useCallback(async () => {
     setMarketLoading(true);
     try {
-      const quotes = await fetchCryptoMarketQuotes();
+      const quotes = await fetchCryptoMarketQuotes(fetch, MARKET_DATA_WORKER_ENDPOINT);
       if (quotes.length === 0) throw new Error('Aucun cours crypto valide n’a été renvoyé.');
       const liveQuoteIds = new Set(quotes.map(({ id }) => id));
       setMarketQuotes([
@@ -206,7 +660,7 @@ function App() {
   const refreshStockQuotes = useCallback(async () => {
     setStockLoading(true);
     try {
-      const result = await fetchStockMarketQuotes(STOCK_QUOTES_ENDPOINT);
+      const result = await fetchStockMarketQuotes(MARKET_DATA_WORKER_ENDPOINT);
       setStockQuotes(result.quotes);
       setStockError(result.unavailableSymbols.length
         ? `Cours temporairement indisponibles pour : ${result.unavailableSymbols.join(', ')}.`
@@ -230,12 +684,49 @@ function App() {
   useEffect(() => {
     if (!wallet || !recoveryConfirmed) return undefined;
     void refreshStockQuotes();
-    if (!STOCK_QUOTES_ENDPOINT) return undefined;
+    if (!MARKET_DATA_WORKER_ENDPOINT) return undefined;
     const timer = window.setInterval(() => {
       void refreshStockQuotes();
     }, 60_000);
     return () => window.clearInterval(timer);
   }, [wallet, recoveryConfirmed, refreshStockQuotes]);
+
+  useEffect(() => {
+    if (!wallet || !recoveryConfirmed || !account) {
+      return undefined;
+    }
+
+    let cancelled = false;
+    setNftItems([]);
+    setNftCursors({ ethereum: null, sepolia: null });
+    setNftLoading(true);
+    setNftError('');
+    Promise.allSettled(NFT_NETWORKS.map((network) => fetchWalletNfts(account, network)))
+      .then((results) => {
+        if (cancelled) return;
+        const successful = results.flatMap((result, index) => (
+          result.status === 'fulfilled'
+            ? [{ network: NFT_NETWORKS[index], ...result.value }]
+            : []
+        ));
+        const failures = results.flatMap((result, index) => (
+          result.status === 'rejected'
+            ? [`${NFT_NETWORK_NAMES[NFT_NETWORKS[index]]} : ${result.reason?.message || String(result.reason)}`]
+            : []
+        ));
+        if (successful.length === 0) {
+          setNftError(`Impossible de charger les NFT : ${failures.join(' · ')}`);
+          return;
+        }
+        setNftItems(mergeUniqueNfts([], successful.flatMap(({ items }) => items)));
+        setNftCursors(Object.fromEntries(successful.map(({ network, nextPageParams }) => [network, nextPageParams])));
+        setNftError(failures.length ? `Données NFT partielles : ${failures.join(' · ')}` : '');
+      })
+      .finally(() => {
+        if (!cancelled) setNftLoading(false);
+      });
+    return () => { cancelled = true; };
+  }, [wallet, recoveryConfirmed, account, nftRetry]);
 
   useEffect(() => () => {
     window.clearTimeout(navigationTimer.current);
@@ -269,6 +760,28 @@ function App() {
     }, 170);
   }
 
+  function openTrade(mode, asset = null) {
+    const candidateId = typeof asset === 'string' ? asset : asset?.id;
+    const selectedWalletQuote = marketQuotes.find((quote) => (
+      quote.walletAsset === selectedAsset || quote.symbol === selectedAsset
+    ));
+    const assetId = candidateId || selectedWalletQuote?.id || 'ethereum';
+    setTradeMode(mode);
+    setTradeAssetId(assetId);
+    setTradeAmount('');
+    setBuyDialogClosing(false);
+    setBuyDialogOpen(true);
+  }
+
+  function openTradeFunding() {
+    if (!tradeAsset?.walletAsset) {
+      setError(`La réception de ${tradeAsset?.symbol || 'cet actif'} n’est pas encore connectée au portefeuille.`);
+      return;
+    }
+    closeBuyDialog();
+    void chooseAsset(tradeAsset.walletAsset, 'receive');
+  }
+
   function closeAboutDialog() {
     if (!aboutDialogOpen || aboutDialogClosing) return;
     setAboutDialogClosing(true);
@@ -279,25 +792,167 @@ function App() {
     }, 170);
   }
 
-  const refresh = useCallback(async (address = account, asset = selectedAsset) => {
+  const refresh = useCallback(async (address = account, asset = selectedAsset, activeWallet = wallet) => {
     if (!address || !asset) return;
 
+    setCydBalanceError('');
+    setAvaxBalanceError('');
+    setBitcoinBalanceError('');
+    setDogecoinBalanceError('');
+    setSolanaBalanceError('');
+    setTronBalanceError('');
+    setEthereumTokenBalanceErrors({});
     const tasks = [];
-    if (asset === 'CYD') {
-      tasks.push(getCydBalance(address).then((value) => {
+    tasks.push(getMainnetEthBalance(address).then((value) => {
+      if (accountRef.current.toLowerCase() !== address.toLowerCase()) return;
+      const formattedBalance = formatEthUnits(value);
+      setEthBalance(formattedBalance);
+      setPortfolioBalanceError('');
+      setTransactionConfirmation((current) => current
+        && current.asset === 'ETH'
+        && !current.balance
+        ? { ...current, balance: formattedBalance }
+        : current);
+    }).catch((balanceError) => {
+      if (accountRef.current.toLowerCase() !== address.toLowerCase()) return;
+      setEthBalance('');
+      setPortfolioBalanceError(balanceError.message || 'Impossible de charger le solde ETH Mainnet.');
+      if (asset === 'ETH') throw balanceError;
+    }));
+    tasks.push(getAvaxBalance(address).then((value) => {
+      if (accountRef.current.toLowerCase() !== address.toLowerCase()) return;
+      const formattedBalance = formatAvaxUnits(value);
+      setAvaxBalance(formattedBalance);
+      setAvaxBalanceError('');
+      setTransactionConfirmation((current) => current
+        && current.asset === 'AVAX'
+        && !current.balance
+        ? { ...current, balance: formattedBalance }
+        : current);
+    }).catch((balanceError) => {
+      if (accountRef.current.toLowerCase() !== address.toLowerCase()) return;
+      setAvaxBalance('');
+      setAvaxBalanceError(balanceError.message || 'Impossible de charger le solde AVAX sur Avalanche C-Chain.');
+      if (asset === 'AVAX') throw balanceError;
+    }));
+    if (hasValidUtxoWalletMnemonic(activeWallet)) {
+      const localBitcoinAddress = deriveUtxoWalletAddress(activeWallet, 'BTC');
+      tasks.push(getBitcoinBalance(localBitcoinAddress).then((value) => {
         if (accountRef.current.toLowerCase() !== address.toLowerCase()) return;
-        const formattedBalance = formatCydUnits(value, 4);
-        setBalance(formattedBalance);
+        setBitcoinBalance(formatUtxoUnits(value));
+        setBitcoinBalanceError('');
+      }).catch((balanceError) => {
+        if (accountRef.current.toLowerCase() !== address.toLowerCase()) return;
+        setBitcoinBalance('');
+        setBitcoinBalanceError(balanceError.message || 'Impossible de charger le solde BTC.');
+        if (asset === 'BTC') throw balanceError;
+      }));
+    } else {
+      setBitcoinBalance('');
+      const message = 'Un wallet local avec une phrase BIP-39 valide est nécessaire pour dériver et lire votre adresse BTC.';
+      setBitcoinBalanceError(message);
+      if (asset === 'BTC') tasks.push(Promise.reject(new Error(message)));
+    }
+
+    if (hasValidUtxoWalletMnemonic(activeWallet)) {
+      const dogecoinAddress = deriveUtxoWalletAddress(activeWallet, 'DOGE');
+      tasks.push(getDogecoinBalance(dogecoinAddress).then((value) => {
+        if (accountRef.current.toLowerCase() !== address.toLowerCase()) return;
+        setDogecoinBalance(formatUtxoUnits(value));
+        setDogecoinBalanceError('');
+      }).catch((balanceError) => {
+        if (accountRef.current.toLowerCase() !== address.toLowerCase()) return;
+        setDogecoinBalance('');
+        setDogecoinBalanceError(balanceError.message || 'Impossible de charger le solde DOGE.');
+        if (asset === 'DOGE') throw balanceError;
+      }));
+    } else {
+      setDogecoinBalance('');
+      setDogecoinBalanceError('Une phrase de récupération BIP-39 valide dans le wallet local est nécessaire pour dériver et lire votre adresse DOGE. Aucune extension externe n’est requise.');
+    }
+    if (hasValidTronWalletMnemonic(activeWallet)) {
+      const localTronAddress = deriveTronWalletAddress(activeWallet);
+      tasks.push(getTronBalance(localTronAddress).then((value) => {
+        if (accountRef.current.toLowerCase() !== address.toLowerCase()) return;
+        const formattedBalance = formatTronUnits(value);
+        setTronBalance(formattedBalance);
+        setTronBalanceError('');
         setTransactionConfirmation((current) => current
-          && current.asset === 'CYD'
+          && current.asset === 'TRX'
           && !current.balance
           ? { ...current, balance: formattedBalance }
           : current);
       }).catch((balanceError) => {
         if (accountRef.current.toLowerCase() !== address.toLowerCase()) return;
-        setBalance('');
-        throw balanceError;
+        setTronBalance('');
+        setTronBalanceError(balanceError.message || 'Impossible de charger le solde TRX sur TRON Mainnet.');
+        if (asset === 'TRX') throw balanceError;
       }));
+    } else {
+      setTronBalance('');
+      const message = 'Un wallet local avec une phrase BIP-39 valide est nécessaire pour dériver et lire votre adresse TRX.';
+      setTronBalanceError(message);
+      if (asset === 'TRX') tasks.push(Promise.reject(new Error(message)));
+    }
+    if (solanaWalletAddress) {
+      tasks.push(getSolanaBalance(solanaWalletAddress).then((value) => {
+        if (accountRef.current.toLowerCase() !== address.toLowerCase()) return;
+        const formattedBalance = formatSolUnits(value);
+        setSolanaBalance(formattedBalance);
+        setSolanaBalanceError('');
+        setTransactionConfirmation((current) => current
+          && current.asset === 'SOL'
+          && !current.balance
+          ? { ...current, balance: formattedBalance }
+          : current);
+      }).catch((balanceError) => {
+        if (accountRef.current.toLowerCase() !== address.toLowerCase()) return;
+        setSolanaBalance('');
+        setSolanaBalanceError(balanceError.message || 'Impossible de charger le solde SOL sur Solana Mainnet.');
+        if (asset === 'SOL') throw balanceError;
+      }));
+    } else {
+      setSolanaBalance('');
+      setSolanaBalanceError('Un wallet local avec une phrase BIP-39 valide est nécessaire pour dériver votre adresse SOL.');
+    }
+    tasks.push(...Object.entries(ETHEREUM_ERC20_ASSETS).map(([symbol, token]) => (
+      getEthereumTokenBalance(address, symbol).then((value) => {
+        if (accountRef.current.toLowerCase() !== address.toLowerCase()) return;
+        const formattedBalance = formatAssetUnits(value, token.decimals);
+        setEthereumTokenBalances((current) => ({ ...current, [symbol]: formattedBalance }));
+        setEthereumTokenBalanceErrors((current) => ({ ...current, [symbol]: '' }));
+        setTransactionConfirmation((current) => current
+          && current.asset === symbol
+          && !current.balance
+          ? { ...current, balance: formattedBalance }
+          : current);
+      }).catch((balanceError) => {
+        if (accountRef.current.toLowerCase() !== address.toLowerCase()) return;
+        setEthereumTokenBalances((current) => ({ ...current, [symbol]: '' }));
+        setEthereumTokenBalanceErrors((current) => ({
+          ...current,
+          [symbol]: balanceError.message || `Impossible de charger le solde ${symbol} sur Ethereum Mainnet.`,
+        }));
+        if (asset === symbol) throw balanceError;
+      })
+    )));
+    tasks.push(getCydBalance(address).then((value) => {
+      if (accountRef.current.toLowerCase() !== address.toLowerCase()) return;
+      const formattedBalance = formatCydUnits(value, 4);
+      setBalance(formattedBalance);
+      setCydBalanceError('');
+      setTransactionConfirmation((current) => current
+        && current.asset === 'CYD'
+        && !current.balance
+        ? { ...current, balance: formattedBalance }
+        : current);
+    }).catch((balanceError) => {
+      if (accountRef.current.toLowerCase() !== address.toLowerCase()) return;
+      setBalance('');
+      setCydBalanceError(balanceError.message || 'Impossible de charger le solde CYD sur Sepolia.');
+      if (asset === 'CYD') throw balanceError;
+    }));
+    if (asset === 'CYD') {
       tasks.push(getSepoliaEthBalance(address).then((value) => {
         if (accountRef.current.toLowerCase() !== address.toLowerCase()) return;
         setSepoliaEthBalance(formatEthUnits(value));
@@ -350,23 +1005,8 @@ function App() {
       }
     }
 
-    if (asset === 'ETH') {
-      tasks.push(getMainnetEthBalance(address).then((value) => {
-        if (accountRef.current.toLowerCase() !== address.toLowerCase()) return;
-        const formattedBalance = formatEthUnits(value);
-        setEthBalance(formattedBalance);
-        setTransactionConfirmation((current) => current
-          && current.asset === 'ETH'
-          && !current.balance
-          ? { ...current, balance: formattedBalance }
-          : current);
-      }).catch((balanceError) => {
-        setEthBalance('');
-        throw balanceError;
-      }));
-    }
     await Promise.all(tasks);
-  }, [account, selectedAsset]);
+  }, [account, selectedAsset, wallet, bitcoinWalletAddress, solanaWalletAddress]);
 
   useEffect(() => {
     if (sessionRestoreStarted.current) return;
@@ -384,60 +1024,37 @@ function App() {
       return;
     }
 
-    setBusy(true);
-    const restore = async () => {
-      const restoredWallet = session.source === 'local'
-        ? await restoreBrowserWalletSession(session.privateKey, session.address)
-        : await reconnectMetaMaskWallet(session.selectedAsset || 'CYD');
-      const restoredAddress = restoredWallet.address || await restoredWallet.getAddress();
-      if (restoredAddress.toLowerCase() !== session.address.toLowerCase()) {
-        throw new Error('Le compte actuellement connecté ne correspond pas à cette session.');
-      }
-
-      historySourcesAvailable.current = { rpc: false, indexer: false };
-      historyIndexerRequest.current = null;
-      historyIndexerOffset.current = 0;
-      accountRef.current = restoredAddress;
-      activeAssetRef.current = session.selectedAsset;
-      setWallet(restoredWallet);
-      setWalletSource(session.source);
-      setAccount(restoredAddress);
-      setSelectedWalletAddress(restoredAddress);
-      setSavedWalletAddresses(getBrowserWalletAddresses());
-      setSelectedAsset(session.selectedAsset);
-      setWalletView(session.walletView);
-      walletRouteHistory.current = [];
-      walletRouteRef.current = { view: session.walletView, asset: session.selectedAsset };
-      setRecoveryPhrase('');
-      setRecoveryConfirmed(true);
-      setTransactionConfirmation(null);
-      setBalance('');
-      setEthBalance('');
-      setSepoliaEthBalance('');
-      setHistory([]);
-      setHistoryTotal(0);
-      setHistoryError('');
-      setWalletMode('welcome');
-      if (session.selectedAsset) {
-        void refresh(restoredAddress, session.selectedAsset).catch((refreshError) => {
-          setError(refreshError.message || 'Impossible d’actualiser le portefeuille restauré.');
-        });
-      }
-    };
-
-    void restore().catch((restoreError) => {
-      let cleanupError = '';
+    if (!savedWalletAddresses.some((address) => address.toLowerCase() === session.address.toLowerCase())) {
+      let cleanupMessage = '';
       try {
         clearWalletSession(window.sessionStorage);
       } catch (storageError) {
-        cleanupError = ` La session temporaire n’a pas pu être effacée : ${storageError.message}`;
+        cleanupMessage = ` La session externe n’a pas pu être effacée : ${storageError.message}`;
       }
-      setWalletMode(session.source === 'local' ? 'unlock' : 'welcome');
-      setError(`Impossible de restaurer la session de cet onglet. Reconnectez votre portefeuille : ${restoreError.message || restoreError}.${cleanupError}`);
-    }).finally(() => {
-      setBusy(false);
+      setSelectedWalletAddress(savedWalletAddresses[0] || '');
+      setWalletMode('welcome');
+      setError(`Cette session provenait d’un wallet externe non enregistré ici. Importez sa phrase de récupération pour utiliser le wallet local; aucun fonds n’a été déplacé.${cleanupMessage}`);
       setSessionRestoring(false);
-    });
+      return;
+    }
+
+    pendingWalletSession.current = session;
+    setSelectedWalletAddress(session.address);
+    setSelectedAsset(session.selectedAsset || 'CYD');
+    setWalletView(session.walletView);
+    setDetailAssetId(session.detailAssetId);
+    try {
+      const walletNames = readWalletNames(window.localStorage);
+      setSavedWalletNames(walletNames);
+      setWalletName(walletNames[session.address.toLowerCase()]
+        || defaultWalletName(session.address, savedWalletAddresses));
+    } catch (nameError) {
+      setWalletName(defaultWalletName(session.address, savedWalletAddresses));
+      setError(`Le wallet sera ouvert, mais son nom n’a pas pu être lu : ${nameError.message}`);
+    }
+    walletRouteRef.current = { view: session.walletView, asset: session.selectedAsset || 'CYD' };
+    setWalletMode('unlock');
+    setSessionRestoring(false);
   }, [refresh]);
 
   useEffect(() => {
@@ -445,15 +1062,15 @@ function App() {
     try {
       saveWalletSession(window.sessionStorage, {
         address: account,
-        source: walletSource,
-        privateKey: walletSource === 'local' ? wallet.privateKey : '',
+        source: 'local',
         selectedAsset,
         walletView,
+        detailAssetId: walletView === 'asset-detail' ? detailAssetId : '',
       });
     } catch (sessionError) {
       setError(`Impossible de conserver la session dans cet onglet : ${sessionError.message}`);
     }
-  }, [wallet, walletSource, account, selectedAsset, walletView, recoveryConfirmed]);
+  }, [wallet, account, selectedAsset, walletView, detailAssetId, recoveryConfirmed]);
 
   useEffect(() => {
     if (!wallet || !selectedAsset) return undefined;
@@ -463,7 +1080,17 @@ function App() {
       try {
         await refresh();
       } catch (refreshError) {
-        setError(refreshError.message || 'Impossible d’actualiser le solde.');
+        const message = refreshError.message || `Impossible d’actualiser le solde ${selectedAsset}.`;
+        if (selectedAsset === 'CYD') setCydBalanceError(message);
+        else if (selectedAsset === 'BTC') setBitcoinBalanceError(message);
+        else if (selectedAsset === 'DOGE') setDogecoinBalanceError(message);
+        else if (selectedAsset === 'SOL') setSolanaBalanceError(message);
+        else if (selectedAsset === 'AVAX') setAvaxBalanceError(message);
+        else if (Object.prototype.hasOwnProperty.call(ETHEREUM_ERC20_ASSETS, selectedAsset)) {
+          setEthereumTokenBalanceErrors((current) => ({ ...current, [selectedAsset]: message }));
+        } else {
+          setPortfolioBalanceError(message);
+        }
       } finally {
         if (!cancelled) timer = window.setTimeout(poll, 15000);
       }
@@ -476,9 +1103,89 @@ function App() {
   }, [wallet, selectedAsset, refresh]);
 
   useEffect(() => {
+    if (!account) {
+      setBitcoinWatchAddress('');
+      setBitcoinWatchAddressInput('');
+      setBitcoinWatchBalance('');
+      setBitcoinWatchError('');
+      return;
+    }
+    try {
+      const address = getStoredBitcoinWatchAddress(window.localStorage, account);
+      setBitcoinWatchAddress(address);
+      setBitcoinWatchAddressInput(address);
+      setBitcoinWatchBalance('');
+      setBitcoinWatchError('');
+    } catch (watchError) {
+      setBitcoinWatchAddress('');
+      setBitcoinWatchAddressInput('');
+      setBitcoinWatchBalance('');
+      setBitcoinWatchError(watchError.message || 'Impossible de lire l’adresse BTC observée.');
+    }
+  }, [account]);
+
+  useEffect(() => {
+    if (!bitcoinWatchAddress) {
+      setBitcoinWatchBalance('');
+      setBitcoinWatchLoading(false);
+      return undefined;
+    }
     let cancelled = false;
-    if (!account || !selectedAsset) {
-      setReceiveUrl('');
+    setBitcoinWatchLoading(true);
+    setBitcoinWatchError('');
+    getBitcoinBalance(bitcoinWatchAddress).then((value) => {
+      if (!cancelled) setBitcoinWatchBalance(formatUtxoUnits(value));
+    }).catch((watchError) => {
+      if (!cancelled) {
+        setBitcoinWatchBalance('');
+        setBitcoinWatchError(watchError.message || 'Impossible de lire le solde de l’adresse BTC observée.');
+      }
+    }).finally(() => {
+      if (!cancelled) setBitcoinWatchLoading(false);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [bitcoinWatchAddress]);
+
+  useEffect(() => {
+    let cancelled = false;
+    setSolanaWalletAddress('');
+    setSolanaBalance('');
+    if (!wallet) {
+      setSolanaBalanceError('Un wallet local déverrouillé avec une phrase BIP-39 valide est nécessaire pour dériver votre adresse SOL.');
+      return undefined;
+    }
+
+    deriveSolanaWalletAddress(wallet).then(async (address) => {
+      if (cancelled) return;
+      setSolanaWalletAddress(address);
+      setSolanaBalanceError('');
+      try {
+        const value = await getSolanaBalance(address);
+        if (cancelled) return;
+        setSolanaBalance(formatSolUnits(value));
+        setSolanaBalanceError('');
+      } catch (balanceError) {
+        if (cancelled) return;
+        setSolanaBalance('');
+        setSolanaBalanceError(balanceError.message || 'Impossible de charger le solde SOL sur Solana Mainnet.');
+      }
+    }).catch((derivationError) => {
+      if (cancelled) return;
+      setSolanaWalletAddress('');
+      setSolanaBalance('');
+      setSolanaBalanceError(derivationError.message || 'Impossible de dériver une adresse SOL depuis le wallet local.');
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [wallet]);
+
+  useEffect(() => {
+    let cancelled = false;
+    if (!activeWalletAddress || !selectedAsset) {
       setQrCode('');
       return () => {
         cancelled = true;
@@ -486,9 +1193,7 @@ function App() {
     }
 
     try {
-      const url = createCydPaymentUrl(CHAIN.dappUrl, account, '', window.location.origin, selectedAsset);
-      setReceiveUrl(url);
-      QRCode.toDataURL(url, {
+      QRCode.toDataURL(activeWalletAddress, {
         errorCorrectionLevel: 'M',
         margin: 1,
         width: 240,
@@ -505,61 +1210,65 @@ function App() {
     return () => {
       cancelled = true;
     };
-  }, [account, selectedAsset]);
-
-  useEffect(() => {
-    if (walletSource !== 'metamask') return undefined;
-    const ethereum = window.ethereum;
-    if (!ethereum?.on) return undefined;
-
-    const handleAccountsChanged = (accounts) => {
-      if (!accounts[0] || accounts[0].toLowerCase() !== account.toLowerCase()) {
-        lockWallet();
-        setError('Le compte MetaMask a changé. Reconnectez-vous pour continuer.');
-      }
-    };
-    const handleChainChanged = (chainId) => {
-      if (networkSwitchInProgress.current) return;
-      const expectedChainId = activeAssetRef.current === 'ETH'
-        ? ETHEREUM_MAINNET.hexId
-        : CHAIN.hexId;
-      if (chainId.toLowerCase() !== expectedChainId) {
-        lockWallet();
-        setError('Le réseau MetaMask ne correspond pas à l’actif sélectionné. Reconnectez-vous pour continuer.');
-        return;
-      }
-      connectMetaMaskWallet(activeAssetRef.current || 'CYD')
-        .then(async (connectedWallet) => {
-          setWallet(connectedWallet);
-          await refresh(account, activeAssetRef.current);
-        })
-        .catch((networkError) => setError(networkError.message || 'Impossible de reconnecter MetaMask au réseau sélectionné.'));
-    };
-
-    ethereum.on('accountsChanged', handleAccountsChanged);
-    ethereum.on('chainChanged', handleChainChanged);
-    return () => {
-      ethereum.removeListener?.('accountsChanged', handleAccountsChanged);
-      ethereum.removeListener?.('chainChanged', handleChainChanged);
-    };
-  }, [walletSource, account, refresh]);
+  }, [account, activeWalletAddress, selectedAsset]);
 
   useEffect(() => {
     let cancelled = false;
     setFee('');
     setFeeError('');
     setFeeLoading(false);
-    if (!wallet || !selectedAsset || !/^0x[a-fA-F0-9]{40}$/.test(recipient.trim())
-      || !/^\d+([.,]\d{1,18})?$/.test(amount.trim())
-      || Number(amount.replace(',', '.')) <= 0) return undefined;
+    const recipientIsValid = isUtxoWalletAsset(selectedAsset)
+      ? isValidUtxoAddress(recipient.trim(), selectedAsset)
+      : isSolanaWalletAsset(selectedAsset)
+        ? isValidSolanaAddress(recipient.trim())
+      : isTronWalletAsset(selectedAsset)
+        ? isValidTronAddress(recipient.trim())
+      : /^0x[a-fA-F0-9]{40}$/.test(recipient.trim());
+    if (!wallet || !selectedAsset || !recipientIsValid
+      || (isSolanaWalletAsset(selectedAsset) && !solanaWalletAddress)
+      || (isTronWalletAsset(selectedAsset) && !tronWalletAddress)
+      || !amount.trim()) return undefined;
+    try {
+      if (isUtxoWalletAsset(selectedAsset)) parseAssetTransferAmount(amount, 8, selectedAsset);
+      else if (isSolanaWalletAsset(selectedAsset)) parseAssetTransferAmount(amount, 9, 'SOL');
+      else if (isTronWalletAsset(selectedAsset)) parseAssetTransferAmount(amount, 6, 'TRX');
+      else if (selectedAsset === 'ETH') parseEthTransferAmount(amount);
+      else if (selectedAsset === 'CYD') parseCydTransferAmount(amount);
+      else if (isAvalancheWalletAsset(selectedAsset)) parseAssetTransferAmount(amount, 18, 'AVAX');
+      else {
+        const token = ETHEREUM_ERC20_ASSETS[selectedAsset];
+        if (!token) return undefined;
+        parseAssetTransferAmount(amount, token.decimals, selectedAsset);
+      }
+    } catch {
+      return undefined;
+    }
 
     setFeeLoading(true);
     const timer = window.setTimeout(async () => {
       try {
-        const estimate = selectedAsset === 'ETH'
-          ? await estimateEthTransfer(wallet, recipient.trim(), amount)
-          : await estimateCydTransfer(wallet, recipient.trim(), amount);
-        if (!cancelled) setFee(formatEthUnits(estimate.fee, 18));
+        const estimate = isUtxoWalletAsset(selectedAsset)
+          ? await estimateUtxoTransfer(wallet, selectedAsset, recipient.trim(), amount)
+          : isSolanaWalletAsset(selectedAsset)
+            ? await estimateSolanaTransfer(solanaWalletAddress, recipient.trim(), amount)
+          : isTronWalletAsset(selectedAsset)
+            ? await estimateTronTransfer(tronWalletAddress, recipient.trim(), amount)
+          : selectedAsset === 'ETH'
+            ? await estimateEthTransfer(wallet, recipient.trim(), amount)
+          : selectedAsset === 'CYD'
+            ? await estimateCydTransfer(wallet, recipient.trim(), amount)
+            : isAvalancheWalletAsset(selectedAsset)
+              ? await estimateAvaxTransfer(wallet, recipient.trim(), amount)
+              : await estimateEthereumTokenTransfer(wallet, selectedAsset, recipient.trim(), amount);
+        if (!cancelled) setFee(isUtxoWalletAsset(selectedAsset)
+          ? formatUtxoUnits(estimate.fee)
+          : isSolanaWalletAsset(selectedAsset)
+            ? formatSolUnits(estimate.fee)
+            : isTronWalletAsset(selectedAsset)
+              ? formatTronUnits(estimate.fee)
+          : isAvalancheWalletAsset(selectedAsset)
+            ? formatAvaxUnits(estimate.fee)
+            : formatEthUnits(estimate.fee, 18));
       } catch (estimateError) {
         if (!cancelled) setFeeError(estimateError.message || 'Impossible d’estimer les frais réseau.');
       } finally {
@@ -570,15 +1279,30 @@ function App() {
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [wallet, recipient, amount, selectedAsset]);
+  }, [wallet, recipient, amount, selectedAsset, solanaWalletAddress, tronWalletAddress]);
 
-  async function activateWallet(openWallet, successMessage, showRecoveryPhrase = false, source = 'local') {
+  async function activateWallet(openWallet, successMessage, showRecoveryPhrase = false) {
+    const enteredWalletName = walletName.trim();
+    if (!enteredWalletName) {
+      setError('Saisissez un nom pour identifier ce portefeuille.');
+      return;
+    }
     setBusy(true);
     setError('');
     setNotice('');
     try {
       const connectedWallet = await openWallet();
       const address = connectedWallet.address || await connectedWallet.getAddress();
+      const updatedWalletNames = saveWalletName(
+        window.localStorage,
+        address,
+        enteredWalletName,
+      );
+      const pendingSession = pendingWalletSession.current;
+      const restoredSession = pendingSession?.address.toLowerCase() === address.toLowerCase()
+        ? pendingSession
+        : null;
+      pendingWalletSession.current = null;
       clearWalletSession(window.sessionStorage);
       setIsAddingWallet(false);
       historySourcesAvailable.current = { rpc: false, indexer: false };
@@ -588,15 +1312,28 @@ function App() {
       setSavedWalletAddresses(getBrowserWalletAddresses());
       setSelectedWalletAddress(address);
       setWallet(connectedWallet);
-      setWalletSource(source);
       setAccount(address);
+      setWalletName(enteredWalletName);
+      setSavedWalletNames(updatedWalletNames);
       accountRef.current = address;
       historySourcesAvailable.current = { rpc: false, indexer: false };
       historyIndexerRequest.current = null;
       historyIndexerOffset.current = 0;
-      activeAssetRef.current = selectedAsset;
+      const activeAsset = restoredSession?.selectedAsset || selectedAsset || 'CYD';
+      setSelectedAsset(activeAsset);
       setBalance('');
       setEthBalance('');
+      setAvaxBalance('');
+      setBitcoinBalance('');
+      setDogecoinBalance('');
+      setTronBalance('');
+      setEthereumTokenBalances({});
+      setEthereumTokenBalanceErrors({});
+      setPortfolioBalanceError('');
+      setAvaxBalanceError('');
+      setBitcoinBalanceError('');
+      setDogecoinBalanceError('');
+      setTronBalanceError('');
       setSepoliaEthBalance('');
       setHistory([]);
       setHistoryTotal(0);
@@ -611,18 +1348,29 @@ function App() {
       setPhraseCopied(false);
       setRecoverySaved(false);
       walletRouteHistory.current = [];
-      walletRouteRef.current = { view: walletView, asset: selectedAsset };
-      if (CHAIN.tokenAddress && CHAIN.deploymentBlock > 0) {
-        setNotice(successMessage);
-        setBusy(false);
-        if (activeAssetRef.current) {
-          void refresh(address, activeAssetRef.current).catch((refreshError) => {
-            setError(refreshError.message || 'Impossible de charger les soldes du portefeuille.');
-          });
+      const activeView = restoredSession?.walletView || initialWalletView;
+      const activeDetailAssetId = restoredSession?.detailAssetId || '';
+      setDetailAssetId(activeDetailAssetId);
+      walletRouteRef.current = { view: activeView, asset: activeAsset };
+      setWalletView(activeView);
+      const showUnlockNotice = (message) => {
+        window.clearTimeout(noticeTimer.current);
+        setNotice(message);
+        if (successMessage.startsWith('Portefeuille déverrouillé.')) {
+          noticeTimer.current = window.setTimeout(() => {
+            setNotice((current) => current === message ? '' : current);
+          }, 2500);
         }
+      };
+      if (CHAIN.tokenAddress && CHAIN.deploymentBlock > 0) {
+        showUnlockNotice(successMessage);
+        setBusy(false);
+        void refresh(address, activeAsset, connectedWallet).catch((refreshError) => {
+          setError(refreshError.message || 'Impossible de charger les soldes du portefeuille.');
+        });
       } else {
         setBalance('0');
-        setNotice(`${successMessage} Le contrat CYD reste à déployer sur le réseau Claydecoin.`);
+        showUnlockNotice(`${successMessage} Le contrat CYD reste à déployer sur le réseau Claydecoin.`);
       }
     } catch (walletError) {
       setError(walletError.message || 'Impossible d’ouvrir ce portefeuille.');
@@ -633,6 +1381,10 @@ function App() {
 
   function submitWallet(event) {
     event.preventDefault();
+    if (!walletName.trim()) {
+      setError('Saisissez un nom pour identifier ce portefeuille.');
+      return;
+    }
     if (walletMode === 'create') {
       if (!isStrongWalletPassword(password)) {
         setError(WALLET_PASSWORD_POLICY_MESSAGE);
@@ -674,15 +1426,6 @@ function App() {
     );
   }
 
-  function connectMetaMask() {
-    return activateWallet(
-      () => connectMetaMaskWallet(selectedAsset || 'CYD'),
-      'MetaMask connecté. Les transactions seront confirmées dans son extension.',
-      false,
-      'metamask',
-    );
-  }
-
   async function copyRecoveryPhrase() {
     try {
       await navigator.clipboard.writeText(recoveryPhrase);
@@ -717,9 +1460,7 @@ function App() {
 
   function openSecretPhraseWarning() {
     if (!wallet?.mnemonic?.phrase) {
-      setError(walletSource === 'metamask'
-        ? 'MetaMask ne partage pas votre phrase secrète avec cette application. Consultez-la uniquement dans MetaMask.'
-        : 'Aucune phrase secrète récupérable n’est disponible pour ce wallet. Le keystore ne permet pas de reconstruire les mots.');
+      setError('Aucune phrase secrète récupérable n’est disponible pour ce wallet. Le keystore ne permet pas de reconstruire les mots.');
       return;
     }
     setSecretPhraseWarningAcknowledged(false);
@@ -759,6 +1500,7 @@ function App() {
   function lockWallet() {
     closeSecretPhraseDialog();
     setSidebarOpen(false);
+    pendingWalletSession.current = null;
     try {
       clearWalletSession(window.sessionStorage);
     } catch (sessionError) {
@@ -766,14 +1508,25 @@ function App() {
     }
     setTransactionConfirmation(null);
     setWallet(null);
-    setWalletSource('');
     setAccount('');
+    setWalletName('');
     accountRef.current = '';
     historySourcesAvailable.current = { rpc: false, indexer: false };
     historyIndexerRequest.current = null;
     historyIndexerOffset.current = 0;
     setBalance('');
     setEthBalance('');
+    setAvaxBalance('');
+    setBitcoinBalance('');
+    setDogecoinBalance('');
+    setTronBalance('');
+    setEthereumTokenBalances({});
+    setEthereumTokenBalanceErrors({});
+    setPortfolioBalanceError('');
+    setAvaxBalanceError('');
+    setBitcoinBalanceError('');
+    setDogecoinBalanceError('');
+    setTronBalanceError('');
     setSepoliaEthBalance('');
     setHistory([]);
     setHistoryTotal(0);
@@ -798,18 +1551,17 @@ function App() {
     setPhraseCopied(false);
     setNotice('Portefeuille verrouillé dans cette page.');
     setQrCode('');
-    setReceiveUrl('');
     window.clearTimeout(buyDialogTimer.current);
     setBuyDialogOpen(false);
     setBuyDialogClosing(false);
     setSelectedAsset('');
-    activeAssetRef.current = '';
   }
 
   function addWallet() {
     setAboutDialogOpen(false);
     setSidebarOpen(false);
     setWalletMode('welcome');
+    setWalletName('');
     setSelectedWalletAddress(savedWalletAddresses[0] || '');
     setPassword('');
     setPasswordConfirmation('');
@@ -827,7 +1579,29 @@ function App() {
     setPasswordConfirmation('');
     setRecoveryInput('');
     setKeystoreFile('');
+    setWalletName(savedWalletNames[account.toLowerCase()]
+      || defaultWalletName(account, savedWalletAddresses));
     setError('');
+  }
+
+  function selectSavedWalletAddress(address) {
+    setSelectedWalletAddress(address);
+    try {
+      const walletNames = readWalletNames(window.localStorage);
+      setSavedWalletNames(walletNames);
+      setWalletName(walletNames[address.toLowerCase()]
+        || defaultWalletName(address, savedWalletAddresses));
+    } catch (nameError) {
+      setError(nameError.message || 'Impossible de lire le nom du portefeuille.');
+      setWalletName(defaultWalletName(address, savedWalletAddresses));
+    }
+  }
+
+  function openSavedWalletPicker() {
+    const address = selectedWalletAddress || savedWalletAddresses[0];
+    if (!address) return;
+    selectSavedWalletAddress(address);
+    setWalletMode('unlock');
   }
 
   function openSavedWallet(address) {
@@ -835,7 +1609,7 @@ function App() {
       setSidebarOpen(false);
       return;
     }
-    setSelectedWalletAddress(address);
+    selectSavedWalletAddress(address);
     setWalletMode('unlock');
     setPassword('');
     setError('');
@@ -854,7 +1628,7 @@ function App() {
 
   async function copyAddress() {
     try {
-      await navigator.clipboard.writeText(account);
+      await navigator.clipboard.writeText(activeWalletAddress);
       const message = 'Adresse copiée.';
       window.clearTimeout(noticeTimer.current);
       setNotice(message);
@@ -875,32 +1649,93 @@ function App() {
       setError('Déverrouillez votre portefeuille avant le transfert.');
       return;
     }
-    if (!/^0x[a-fA-F0-9]{40}$/.test(recipient.trim())) {
-      setError('Saisissez une adresse de portefeuille valide.');
+    if (!isSupportedWalletAsset(selectedAsset)) {
+      setError(`Les transferts de ${selectedAsset || 'cet actif'} ne sont pas encore pris en charge.`);
       return;
     }
     if (!selectedAsset) {
       setError('Choisissez un actif avant de préparer un transfert.');
       return;
     }
+    if (isBitcoinWalletAsset(selectedAsset) && !bitcoinWalletAddress) {
+      setError('Déverrouillez un wallet local créé/importé avec une phrase BIP-39 valide pour dériver votre adresse BTC.');
+      return;
+    }
+    if (isSolanaWalletAsset(selectedAsset) && !solanaWalletAddress) {
+      setError('Un wallet local déverrouillé avec une phrase BIP-39 valide est nécessaire pour dériver votre adresse SOL.');
+      return;
+    }
+    if (isTronWalletAsset(selectedAsset) && !tronWalletAddress) {
+      setError('Un wallet local déverrouillé avec une phrase BIP-39 valide est nécessaire pour dériver votre adresse TRX.');
+      return;
+    }
+    const recipientIsValid = isUtxoWalletAsset(selectedAsset)
+      ? isValidUtxoAddress(recipient.trim(), selectedAsset)
+      : isSolanaWalletAsset(selectedAsset)
+        ? isValidSolanaAddress(recipient.trim())
+      : isTronWalletAsset(selectedAsset)
+        ? isValidTronAddress(recipient.trim())
+      : /^0x[a-fA-F0-9]{40}$/.test(recipient.trim());
+    if (!recipientIsValid) {
+      setError(isUtxoWalletAsset(selectedAsset)
+        ? `Saisissez une adresse ${selectedAsset} valide sur son réseau principal.`
+        : isSolanaWalletAsset(selectedAsset)
+          ? 'Saisissez une adresse de destinataire Solana valide.'
+        : isTronWalletAsset(selectedAsset)
+          ? 'Saisissez une adresse de destinataire TRON Mainnet valide.'
+        : 'Saisissez une adresse de portefeuille valide.');
+      return;
+    }
     try {
-      if (selectedAsset === 'ETH') parseEthTransferAmount(amount);
-      else parseCydTransferAmount(amount);
+      if (isUtxoWalletAsset(selectedAsset)) parseUtxoAmount(amount, selectedAsset);
+      else if (isSolanaWalletAsset(selectedAsset)) parseAssetTransferAmount(amount, 9, 'SOL');
+      else if (isTronWalletAsset(selectedAsset)) parseAssetTransferAmount(amount, 6, 'TRX');
+      else if (selectedAsset === 'ETH') parseEthTransferAmount(amount);
+      else if (selectedAsset === 'CYD') parseCydTransferAmount(amount);
+      else if (isAvalancheWalletAsset(selectedAsset)) parseAssetTransferAmount(amount, 18, 'AVAX');
+      else {
+        const token = getEthereumErc20Asset(selectedAsset);
+        parseAssetTransferAmount(amount, token.decimals, selectedAsset);
+      }
     } catch (amountError) {
       setError(amountError.message);
       return;
     }
 
     try {
-      const estimate = selectedAsset === 'ETH'
-        ? await estimateEthTransfer(wallet, recipient.trim(), amount)
-        : await estimateCydTransfer(wallet, recipient.trim(), amount);
-      setFee(formatEthUnits(estimate.fee, 18));
+      const estimate = isUtxoWalletAsset(selectedAsset)
+          ? await estimateUtxoTransfer(wallet, selectedAsset, recipient.trim(), amount)
+        : isSolanaWalletAsset(selectedAsset)
+          ? await estimateSolanaTransfer(solanaWalletAddress, recipient.trim(), amount)
+          : isTronWalletAsset(selectedAsset)
+            ? await estimateTronTransfer(tronWalletAddress, recipient.trim(), amount)
+        : selectedAsset === 'ETH'
+          ? await estimateEthTransfer(wallet, recipient.trim(), amount)
+        : selectedAsset === 'CYD'
+          ? await estimateCydTransfer(wallet, recipient.trim(), amount)
+          : isAvalancheWalletAsset(selectedAsset)
+            ? await estimateAvaxTransfer(wallet, recipient.trim(), amount)
+            : await estimateEthereumTokenTransfer(wallet, selectedAsset, recipient.trim(), amount);
+      setFee(isUtxoWalletAsset(selectedAsset)
+        ? formatUtxoUnits(estimate.fee)
+        : isSolanaWalletAsset(selectedAsset)
+          ? formatSolUnits(estimate.fee)
+        : isTronWalletAsset(selectedAsset)
+          ? formatTronUnits(estimate.fee)
+        : isAvalancheWalletAsset(selectedAsset)
+          ? formatAvaxUnits(estimate.fee)
+          : formatEthUnits(estimate.fee, 18));
       setTransferReview({
         recipient: recipient.trim(),
         amount: amount.trim(),
         asset: selectedAsset,
         fee: estimate.fee,
+        feeRate: estimate.feeRate,
+        sourceAddress: isBitcoinWalletAsset(selectedAsset)
+          ? bitcoinWalletAddress
+          : isSolanaWalletAsset(selectedAsset)
+            ? solanaWalletAddress
+            : isTronWalletAsset(selectedAsset) ? tronWalletAddress : '',
       });
     } catch (reviewError) {
       setError(reviewError.message || 'Impossible de préparer le transfert.');
@@ -909,15 +1744,139 @@ function App() {
 
   async function confirmTransfer() {
     if (!wallet || !transferReview || (recoveryPhrase && !recoveryConfirmed)) return;
+    if (!isSupportedWalletAsset(transferReview.asset)) {
+      setTransferReview(null);
+      setError('Cet actif ne dispose pas encore d’un connecteur de transfert compatible. Aucun transfert n’a été envoyé.');
+      return;
+    }
     setBusy(true);
     setError('');
     setNotice('');
     try {
-      const transaction = transferReview.asset === 'ETH'
-        ? await sendEth(wallet, transferReview.recipient, transferReview.amount)
-        : await sendCyd(wallet, transferReview.recipient, transferReview.amount);
+      const utxoTransfer = isUtxoWalletAsset(transferReview.asset);
+      const solanaTransfer = isSolanaWalletAsset(transferReview.asset);
+      const tronTransfer = isTronWalletAsset(transferReview.asset);
+      const transaction = utxoTransfer
+        ? await sendUtxoTransfer(
+            wallet,
+            transferReview.asset,
+            transferReview.recipient,
+            transferReview.amount,
+            transferReview.fee,
+            transferReview.sourceAddress,
+          )
+        : solanaTransfer
+          ? await sendSolanaTransfer(
+            wallet,
+            transferReview.sourceAddress,
+            transferReview.recipient,
+            transferReview.amount,
+            transferReview.fee,
+          )
+        : tronTransfer
+          ? await sendTronTransfer(
+            wallet,
+            transferReview.sourceAddress,
+            transferReview.recipient,
+            transferReview.amount,
+            transferReview.fee,
+          )
+        : transferReview.asset === 'ETH'
+          ? await sendEth(wallet, transferReview.recipient, transferReview.amount)
+        : transferReview.asset === 'CYD'
+          ? await sendCyd(wallet, transferReview.recipient, transferReview.amount)
+          : isAvalancheWalletAsset(transferReview.asset)
+            ? await sendAvax(wallet, transferReview.recipient, transferReview.amount)
+            : await sendEthereumToken(wallet, transferReview.asset, transferReview.recipient, transferReview.amount);
       setTransferReview(null);
-      const networkName = transferReview.asset === 'ETH' ? 'Ethereum Mainnet' : 'Ethereum Sepolia';
+      const networkName = getWalletAssetNetworkName(transferReview.asset);
+      if (utxoTransfer) {
+        setRecipient('');
+        setAmount('');
+        setNotice(`Transaction diffusée ${shorten(transaction.hash)}. En attente de confirmation sur ${networkName}.`);
+        setTransactionConfirmation({
+          direction: 'sent',
+          status: 'pending',
+          asset: transferReview.asset,
+          amount: formatUtxoUnits(parseUtxoAmount(transferReview.amount, transferReview.asset)),
+          from: isBitcoinWalletAsset(transferReview.asset)
+            ? transferReview.sourceAddress
+            : activeWalletAddress,
+          to: transferReview.recipient,
+          hash: transaction.hash,
+          count: 1,
+          fee: formatUtxoUnits(transferReview.fee),
+          balance: '',
+        });
+        void refresh(account, transferReview.asset).catch((refreshError) => {
+          setError(refreshError.message || `Impossible d’actualiser le solde ${transferReview.asset}.`);
+        });
+        return;
+      }
+      if (solanaTransfer) {
+        setRecipient('');
+        setAmount('');
+        const confirmation = {
+          direction: 'sent',
+          status: 'confirmed',
+          asset: 'SOL',
+          amount: formatSolUnits(parseAssetTransferAmount(transferReview.amount, 9, 'SOL')),
+          from: transferReview.sourceAddress,
+          to: transferReview.recipient,
+          hash: transaction.hash,
+          count: 1,
+          fee: formatSolUnits(transaction.fee),
+          balance: '',
+        };
+        setTransactionConfirmation(confirmation);
+        setNotice(`Transaction confirmée ${shorten(transaction.hash)} sur Solana Mainnet.`);
+        try {
+          const updatedBalance = formatSolUnits(await getSolanaBalance(transferReview.sourceAddress));
+          if (accountRef.current.toLowerCase() !== account.toLowerCase()) return;
+          setSolanaBalance(updatedBalance);
+          setTransactionConfirmation({ ...confirmation, balance: updatedBalance });
+        } catch (balanceError) {
+          if (accountRef.current.toLowerCase() === account.toLowerCase()) {
+            setError(`Transaction confirmée, mais impossible d’actualiser le solde SOL : ${balanceError.message || 'le RPC est momentanément indisponible.'}`);
+          }
+        }
+        void refresh(account, transferReview.asset).catch((refreshError) => {
+          setError(refreshError.message || 'Impossible d’actualiser le solde SOL.');
+        });
+        return;
+      }
+      if (tronTransfer) {
+        setRecipient('');
+        setAmount('');
+        const confirmation = {
+          direction: 'sent',
+          status: 'pending',
+          asset: 'TRX',
+          amount: formatTronUnits(transaction.amount),
+          from: transferReview.sourceAddress,
+          to: transferReview.recipient,
+          hash: transaction.hash,
+          count: 1,
+          fee: formatTronUnits(transaction.fee),
+          balance: '',
+        };
+        setTransactionConfirmation(confirmation);
+        setNotice(`Transaction diffusée ${shorten(transaction.hash)} sur TRON Mainnet; vérifiez sa confirmation sur Tronscan.`);
+        try {
+          const updatedBalance = formatTronUnits(await getTronBalance(transferReview.sourceAddress));
+          if (accountRef.current.toLowerCase() !== account.toLowerCase()) return;
+          setTronBalance(updatedBalance);
+          setTransactionConfirmation({ ...confirmation, balance: updatedBalance });
+        } catch (balanceError) {
+          if (accountRef.current.toLowerCase() === account.toLowerCase()) {
+            setError(`Transaction diffusée, mais impossible d’actualiser le solde TRX : ${balanceError.message || 'le RPC est momentanément indisponible.'}`);
+          }
+        }
+        void refresh(account, transferReview.asset).catch((refreshError) => {
+          setError(refreshError.message || 'Impossible d’actualiser le solde TRX.');
+        });
+        return;
+      }
       setNotice(`Transaction envoyée ${shorten(transaction.hash)}. En attente de confirmation sur ${networkName}…`);
       const receipt = await transaction.wait(1);
       if (receipt.status !== 1) throw new Error('La transaction a été incluse, mais elle a échoué.');
@@ -929,7 +1888,20 @@ function App() {
         asset: transferReview.asset,
         amount: transferReview.asset === 'CYD'
           ? formatCydUnits(parseCydTransferAmount(transferReview.amount), 18)
-          : formatEthUnits(parseEthTransferAmount(transferReview.amount), 18),
+          : transferReview.asset === 'ETH'
+            ? formatEthUnits(parseEthTransferAmount(transferReview.amount), 18)
+            : isUtxoWalletAsset(transferReview.asset)
+              ? formatUtxoUnits(parseUtxoAmount(transferReview.amount, transferReview.asset))
+              : isAvalancheWalletAsset(transferReview.asset)
+              ? formatAvaxUnits(parseAssetTransferAmount(transferReview.amount, 18, 'AVAX'), 18)
+              : formatAssetUnits(
+                parseAssetTransferAmount(
+                  transferReview.amount,
+                  getEthereumErc20Asset(transferReview.asset).decimals,
+                  transferReview.asset,
+                ),
+                getEthereumErc20Asset(transferReview.asset).decimals,
+              ),
         from: account,
         to: transferReview.recipient,
         hash: transaction.hash,
@@ -941,15 +1913,38 @@ function App() {
       try {
         const updatedBalance = transferReview.asset === 'CYD'
           ? await getCydBalance(account)
-          : await getMainnetEthBalance(account);
+          : transferReview.asset === 'ETH'
+            ? await getMainnetEthBalance(account)
+            : isAvalancheWalletAsset(transferReview.asset)
+              ? await getAvaxBalance(account)
+              : await getEthereumTokenBalance(account, transferReview.asset);
         const formattedBalance = transferReview.asset === 'CYD'
           ? formatCydUnits(updatedBalance, 4)
-          : formatEthUnits(updatedBalance, 18);
+          : transferReview.asset === 'ETH'
+            ? formatEthUnits(updatedBalance, 18)
+            : isUtxoWalletAsset(transferReview.asset)
+              ? formatUtxoUnits(updatedBalance)
+              : isAvalancheWalletAsset(transferReview.asset)
+              ? formatAvaxUnits(updatedBalance)
+              : formatAssetUnits(
+                updatedBalance,
+                getEthereumErc20Asset(transferReview.asset).decimals,
+              );
         if (accountRef.current.toLowerCase() !== account.toLowerCase()) return;
         if (transferReview.asset === 'CYD') {
           setBalance(formattedBalance);
-        } else {
+        } else if (transferReview.asset === 'ETH') {
           setEthBalance(formattedBalance);
+        } else if (isUtxoWalletAsset(transferReview.asset)) {
+          if (transferReview.asset === 'BTC') setBitcoinBalance(formattedBalance);
+          else setDogecoinBalance(formattedBalance);
+        } else if (isAvalancheWalletAsset(transferReview.asset)) {
+          setAvaxBalance(formattedBalance);
+        } else {
+          setEthereumTokenBalances((current) => ({
+            ...current,
+            [transferReview.asset]: formattedBalance,
+          }));
         }
         setTransactionConfirmation({ ...confirmation, balance: formattedBalance });
       } catch (refreshError) {
@@ -978,19 +1973,21 @@ function App() {
   }
 
   async function shareReceiveAddress() {
-    if (!receiveUrl) {
-      setError('Le lien de réception n’est pas encore prêt.');
+    if (!activeWalletAddress) {
+      setError('L’adresse de réception n’est pas encore disponible.');
       return;
     }
     if (!navigator.share) {
-      await copyText(receiveUrl, 'Lien de réception copié.');
+      await copyText(
+        activeWalletAddress,
+        'Adresse copiée.',
+      );
       return;
     }
     try {
       await navigator.share({
         title: `Recevoir ${selectedAsset}`,
-        text: `Envoyer ${selectedAsset} à ${account}`,
-        url: receiveUrl,
+        text: `Envoyer ${selectedAsset} à ${activeWalletAddress}`,
       });
     } catch (shareError) {
       if (shareError.name !== 'AbortError') {
@@ -1001,9 +1998,26 @@ function App() {
 
   function openTransfer() {
     setSidebarOpen(false);
-    if (!selectedAsset) {
-      navigateWalletView('home');
-      setError('Choisissez d’abord un actif à envoyer.');
+    if (!isSupportedWalletAsset(selectedAsset)) {
+      setRecipient('');
+      setAmount('');
+      setFee('');
+      setTransferReview(null);
+      setError('');
+      setNotice('');
+      navigateWalletView('send', '');
+      return;
+    }
+    if (isBitcoinWalletAsset(selectedAsset) && !bitcoinWalletAddress) {
+      setError('Déverrouillez un wallet local créé/importé avec une phrase BIP-39 valide pour dériver votre adresse BTC.');
+      return;
+    }
+    if (isSolanaWalletAsset(selectedAsset) && !solanaWalletAddress) {
+      void chooseAsset(selectedAsset, 'send');
+      return;
+    }
+    if (isDogecoinWalletAsset(selectedAsset) && !activeWalletAddress) {
+      setError('Un wallet local avec une phrase BIP-39 valide est nécessaire pour dériver votre adresse DOGE.');
       return;
     }
     setTransferReview(null);
@@ -1017,51 +2031,200 @@ function App() {
       setError('Choisissez d’abord un actif à recevoir.');
       return;
     }
+    if (!isSupportedWalletAsset(selectedAsset)) {
+      setError(`La réception de ${selectedAsset} n’est pas encore configurée. N’utilisez pas l’adresse affichée pour cet actif.`);
+      return;
+    }
+    if (isBitcoinWalletAsset(selectedAsset) && !bitcoinWalletAddress) {
+      setError('Déverrouillez un wallet local créé/importé avec une phrase BIP-39 valide pour dériver votre adresse BTC.');
+      return;
+    }
+    if (isSolanaWalletAsset(selectedAsset) && !solanaWalletAddress) {
+      void chooseAsset(selectedAsset, 'receive');
+      return;
+    }
+    if (isDogecoinWalletAsset(selectedAsset) && !activeWalletAddress) {
+      setError('Une phrase de récupération BIP-39 valide dans le wallet local est nécessaire pour dériver une adresse DOGE. Aucune extension externe n’est requise.');
+      return;
+    }
     navigateWalletView('receive');
   }
 
-  async function chooseAsset(asset) {
+  function handleSaveBitcoinWatchAddress(event) {
+    event.preventDefault();
+    setBitcoinWatchError('');
+    try {
+      if (!bitcoinWatchAddressInput.trim()) {
+        throw new Error('Saisissez une adresse Bitcoin Mainnet publique à observer.');
+      }
+      const address = saveBitcoinWatchAddress(
+        window.localStorage,
+        account,
+        bitcoinWatchAddressInput,
+      );
+      setBitcoinWatchAddress(address);
+      setBitcoinWatchAddressInput(address);
+      setBitcoinWatchBalance('');
+      setNotice(address
+        ? 'Adresse BTC enregistrée en lecture seule. La DApp ne peut pas dépenser ses fonds.'
+        : 'Adresse BTC observée supprimée.');
+    } catch (watchError) {
+      setBitcoinWatchError(watchError.message || 'Impossible d’enregistrer cette adresse BTC.');
+    }
+  }
+
+  function handleClearBitcoinWatchAddress() {
+    try {
+      saveBitcoinWatchAddress(window.localStorage, account, '');
+      setBitcoinWatchAddress('');
+      setBitcoinWatchAddressInput('');
+      setBitcoinWatchBalance('');
+      setBitcoinWatchError('');
+      setNotice('Adresse BTC observée supprimée.');
+    } catch (watchError) {
+      setBitcoinWatchError(watchError.message || 'Impossible de supprimer cette adresse BTC observée.');
+    }
+  }
+
+  function openAssetDetails(asset, source = 'market') {
+    const assetId = typeof asset === 'string' ? asset : asset?.id;
+    if (!assetId) {
+      setError('Impossible d’ouvrir la fiche : identifiant d’actif manquant.');
+      return;
+    }
+    setDetailAssetId(assetId);
+    setDetailSource(source);
+    setDetailQuote(null);
+    setSidebarOpen(false);
+    setError('');
+    navigateWalletView('asset-detail');
+    const assetDetails = getDetailAsset(assetId, marketQuotes, stockQuotes);
+    if (assetDetails?.walletAsset) {
+      void refresh(account, assetDetails.walletAsset).catch((refreshError) => {
+        setError(refreshError.message || `Impossible d’actualiser le solde ${assetDetails.walletAsset}.`);
+      });
+    }
+  }
+
+  function toggleFavorite(assetId) {
+    const nextFavorites = favoriteAssetIds.includes(assetId)
+      ? favoriteAssetIds.filter((id) => id !== assetId)
+      : [...favoriteAssetIds, assetId];
+    try {
+      window.localStorage.setItem('clayde.favorite-assets', JSON.stringify(nextFavorites));
+      setFavoriteAssetIds(nextFavorites);
+    } catch (favoriteError) {
+      setError(`Impossible d’enregistrer ce favori : ${favoriteError.message}`);
+    }
+  }
+
+  function retryWalletNfts() {
+    setNftRetry((attempt) => attempt + 1);
+  }
+
+  async function loadMoreWalletNfts() {
+    const requestAddress = account;
+    const networksWithMore = NFT_NETWORKS.filter((network) => nftCursors[network]);
+    if (nftLoadingMore || networksWithMore.length === 0) return;
+    setNftLoadingMore(true);
+    const results = await Promise.allSettled(networksWithMore.map((network) => (
+      fetchWalletNfts(requestAddress, network, nftCursors[network])
+    )));
+    if (accountRef.current.toLowerCase() !== requestAddress.toLowerCase()) {
+      setNftLoadingMore(false);
+      return;
+    }
+    const fulfilled = results.flatMap((result, index) => (
+      result.status === 'fulfilled'
+        ? [{ network: networksWithMore[index], ...result.value }]
+        : []
+    ));
+    const failures = results.flatMap((result, index) => (
+      result.status === 'rejected'
+        ? [`${NFT_NETWORK_NAMES[networksWithMore[index]]} : ${result.reason?.message || String(result.reason)}`]
+        : []
+    ));
+    if (fulfilled.length) {
+      setNftItems((current) => mergeUniqueNfts(current, fulfilled.flatMap(({ items }) => items)));
+      setNftCursors((current) => ({
+        ...current,
+        ...Object.fromEntries(fulfilled.map(({ network, nextPageParams }) => [network, nextPageParams])),
+      }));
+    }
+    setNftError(failures.length ? `Chargement partiel : ${failures.join(' · ')}` : '');
+    setNftLoadingMore(false);
+  }
+
+  async function chooseAsset(asset, targetView = 'home') {
     setAmount('');
     setTransferReview(null);
     setFee('');
     setError('');
     setNotice('');
-    if (!asset || !wallet || walletSource !== 'metamask') {
-      navigateWalletView('home', asset);
-      if (asset && wallet) {
-        void refresh(account, asset).catch((assetError) => {
-          setError(assetError.message || 'Impossible de charger le solde de cet actif.');
-        });
+    if (asset && isBitcoinWalletAsset(asset)) {
+      if (!bitcoinWalletAddress) {
+        setError('Ce wallet ne contient pas de phrase BIP-39 utilisable pour dériver une adresse BTC. Ouvrez ou importez le wallet local compatible.');
+        return;
+      }
+      navigateWalletView(targetView, asset);
+      void refresh(account, asset).catch((assetError) => {
+        setError(assetError.message || 'Impossible de charger le solde BTC.');
+      });
+      return;
+    }
+    if (asset && isSolanaWalletAsset(asset)) {
+      setBusy(true);
+      try {
+        const address = solanaWalletAddress || await deriveSolanaWalletAddress(wallet);
+        setSolanaWalletAddress(address);
+        navigateWalletView(targetView, asset);
+        try {
+          const currentBalance = await getSolanaBalance(address);
+          setSolanaBalance(formatSolUnits(currentBalance));
+          setSolanaBalanceError('');
+        } catch (balanceError) {
+          setSolanaBalance('');
+          setSolanaBalanceError(balanceError.message || 'Impossible de charger le solde SOL sur Solana Mainnet.');
+        }
+      } catch (derivationError) {
+        setError(derivationError.message || 'Impossible de dériver une adresse SOL depuis le wallet local.');
+      } finally {
+        setBusy(false);
       }
       return;
     }
-
-    const previousAsset = walletRouteRef.current.asset;
-    activeAssetRef.current = asset;
-    setBusy(true);
-    let metaMaskNetworkReady = false;
-    try {
-      networkSwitchInProgress.current = true;
-      const connectedWallet = await connectMetaMaskWallet(asset);
-      const connectedAddress = connectedWallet.address || await connectedWallet.getAddress();
-      if (connectedAddress.toLowerCase() !== account.toLowerCase()) {
-        throw new Error('Le compte MetaMask actif ne correspond plus au wallet ouvert.');
+    if (asset && isTronWalletAsset(asset)) {
+      if (!tronWalletAddress) {
+        setError('Ce wallet ne contient pas de phrase BIP-39 utilisable pour dériver une adresse TRX. Ouvrez ou importez le wallet local compatible.');
+        return;
       }
-      setWallet(connectedWallet);
-      metaMaskNetworkReady = true;
-      navigateWalletView('home', asset);
-      setBusy(false);
+      setBusy(true);
+      navigateWalletView(targetView, asset);
+      try {
+        const currentBalance = await getTronBalance(tronWalletAddress);
+        setTronBalance(formatTronUnits(currentBalance));
+        setTronBalanceError('');
+      } catch (balanceError) {
+        setTronBalance('');
+        setTronBalanceError(balanceError.message || 'Impossible de charger le solde TRX sur TRON Mainnet.');
+      } finally {
+        setBusy(false);
+      }
+      return;
+    }
+    if (asset && isDogecoinWalletAsset(asset) && wallet) {
+      try {
+        deriveUtxoWalletAddress(wallet, asset);
+      } catch (deriveError) {
+        setError(deriveError.message || `Impossible de dériver l’adresse ${asset} de ce wallet.`);
+        return;
+      }
+    }
+    navigateWalletView(targetView, asset);
+    if (asset && wallet) {
       void refresh(account, asset).catch((assetError) => {
         setError(assetError.message || 'Impossible de charger le solde de cet actif.');
       });
-    } catch (assetError) {
-      if (!metaMaskNetworkReady) {
-        activeAssetRef.current = previousAsset;
-      }
-      setError(assetError.message || 'Impossible de connecter le wallet au réseau de cet actif.');
-    } finally {
-      networkSwitchInProgress.current = false;
-      setBusy(false);
     }
   }
 
@@ -1072,7 +2235,6 @@ function App() {
     walletRouteRef.current = { view, asset };
     setWalletView(view);
     if (current.asset !== asset) {
-      activeAssetRef.current = asset;
       setSelectedAsset(asset);
     }
   }
@@ -1080,17 +2242,11 @@ function App() {
   function goBackWalletView() {
     const current = walletRouteRef.current;
     const previous = walletRouteHistory.current.pop()
-      || (current.view !== 'home'
-        ? { view: 'home', asset: current.asset }
-        : current.asset ? { view: 'home', asset: '' } : null);
-    if (!previous) {
-      lockWallet();
-      return;
-    }
+      || (current.view !== 'home' ? { view: 'home', asset: current.asset } : null);
+    if (!previous) return;
     walletRouteRef.current = previous;
     setWalletView(previous.view);
     if (current.asset !== previous.asset) {
-      activeAssetRef.current = previous.asset;
       setSelectedAsset(previous.asset);
       if (previous.asset) {
         void refresh(account, previous.asset).catch((assetError) => {
@@ -1121,14 +2277,12 @@ function App() {
     }
   }
 
-  const displayedWalletAddresses = walletSource === 'metamask'
-    && account
-    && !savedWalletAddresses.some((address) => address.toLowerCase() === account.toLowerCase())
-    ? [account, ...savedWalletAddresses]
-    : savedWalletAddresses;
+  const displayedWalletAddresses = savedWalletAddresses;
   const walletAccessProps = {
     mode: walletMode,
     setMode: setWalletMode,
+    walletName,
+    setWalletName,
     password,
     setPassword,
     passwordConfirmation,
@@ -1138,22 +2292,26 @@ function App() {
     keystoreFile,
     onFileChange: readKeystoreFile,
     onSubmit: submitWallet,
-    onConnectMetaMask: connectMetaMask,
     busy,
     savedWalletAddresses,
+    savedWalletNames,
     selectedWalletAddress,
-    setSelectedWalletAddress,
+    setSelectedWalletAddress: selectSavedWalletAddress,
+    onOpenSavedWallet: openSavedWalletPicker,
     onCancel: isAddingWallet ? cancelAddWallet : undefined,
   };
 
   return (
-    <div className={`wallet-shell ${wallet ? 'wallet-connected-shell' : 'wallet-access-shell'} ${wallet && !selectedAsset && walletView === 'home' ? 'wallet-market-shell' : ''}`}>
+    <div className={`wallet-shell ${wallet ? 'wallet-connected-shell' : 'wallet-access-shell'} ${wallet && walletView === 'market' ? 'wallet-market-shell' : ''} ${wallet && recoveryConfirmed && walletView === 'home' ? 'wallet-trust-home-shell' : ''} ${wallet && recoveryConfirmed && walletView === 'asset-detail' ? 'wallet-asset-detail-shell' : ''} ${wallet && recoveryConfirmed && walletView === 'nfts' ? 'wallet-nft-shell' : ''}`}>
       {wallet && sidebarOpen && <button className="wallet-sidebar-backdrop" type="button" onClick={() => setSidebarOpen(false)} aria-label="Fermer le menu" />}
-      {wallet && <aside ref={sidebarRef} className={`wallet-sidebar ${sidebarOpen ? 'is-open' : ''}`} aria-hidden={!sidebarOpen}>
-        <BackButton className="sidebar-back-button" onClick={() => setSidebarOpen(false)} />
-        <button className="wallet-brand" type="button" onClick={() => { navigateWalletView('home'); setSidebarOpen(false); }}><span className="brand-mark">C</span><span>CLAYDE</span></button>
+      {wallet && <aside ref={sidebarRef} className={`wallet-sidebar ${sidebarVisible ? 'is-open' : ''}`} aria-hidden={!sidebarVisible}>
+        <div className="wallet-sidebar-header">
+          <BackButton className="sidebar-back-button" onClick={() => setSidebarOpen(false)} />
+          <button className="wallet-brand" type="button" onClick={() => { navigateWalletView('home'); setSidebarOpen(false); }}><span className="brand-mark">C</span><span>CLAYDE</span></button>
+        </div>
         <nav className="wallet-nav">
           <button className={walletView === 'home' ? 'active' : ''} onClick={() => { navigateWalletView('home'); setSidebarOpen(false); }}><FaHome />Aperçu</button>
+          <button className={walletView === 'nfts' ? 'active' : ''} onClick={() => { navigateWalletView('nfts'); setSidebarOpen(false); }}><FaImage />NFT</button>
           <button className={walletView === 'send' ? 'active' : ''} onClick={openTransfer}><FaPaperPlane />Envoyer</button>
           <button className={walletView === 'receive' ? 'active' : ''} onClick={openReceive}><FaArrowDown />Recevoir</button>
           {wallet && <button className={walletView === 'settings' ? 'active' : ''} onClick={() => { navigateWalletView('settings'); setSidebarOpen(false); }}><FaWallet />Paramètres</button>}
@@ -1161,44 +2319,80 @@ function App() {
         </nav>
         <div className="wallet-switcher" aria-label="Portefeuilles">
           <span className="wallet-switcher-heading">Mes portefeuilles</span>
-          {displayedWalletAddresses.map((address) => (
-            <button
-              className={address.toLowerCase() === account.toLowerCase() ? 'is-active' : ''}
-              type="button"
-              key={address}
-              onClick={() => openSavedWallet(address)}
-              title={address}
-            >
-              <FaWallet />
-              <span>{shorten(address, 7, 5)}</span>
-              {address.toLowerCase() === account.toLowerCase() && <small>Actif</small>}
-            </button>
-          ))}
+          {displayedWalletAddresses.map((address, index) => {
+            const name = savedWalletNames[address.toLowerCase()]
+              || defaultWalletName(address, displayedWalletAddresses);
+            return (
+              <button
+                className={address.toLowerCase() === account.toLowerCase() ? 'is-active' : ''}
+                type="button"
+                key={address}
+                onClick={() => openSavedWallet(address)}
+                title={name || `Wallet ${index + 1}`}
+              >
+                <FaWallet />
+                <span>{name || `Wallet ${index + 1}`}</span>
+                {address.toLowerCase() === account.toLowerCase() && <small>Actif</small>}
+              </button>
+            );
+          })}
         </div>
         <div className="wallet-sidebar-footer">
           <span className="wallet-network"><span className={wallet ? 'online-dot' : 'offline-dot'} />
-            {selectedAsset === 'ETH' ? 'Ethereum Mainnet' : selectedAsset === 'CYD' ? 'Ethereum Sepolia · CYD' : 'Réseau selon l’actif'}
+            {selectedAsset === 'CYD' ? 'Ethereum Sepolia · CYD' : getWalletAssetNetworkName(selectedAsset)}
           </span>
           <button type="button" onClick={() => { setAboutDialogOpen(true); setSidebarOpen(false); }}>À propos <FaInfoCircle /></button>
         </div>
       </aside>}
 
       <main className={wallet ? 'wallet-main' : 'wallet-main wallet-access-main'}>
-        {wallet && <header className="wallet-topbar">
-          <div className="wallet-topbar-brand">
-            <BackButton className="wallet-route-back" onClick={goBackWalletView} disabled={busy} />
-            <button className="brand-menu-toggle" type="button" onClick={() => setSidebarOpen((open) => !open)} aria-label={sidebarOpen ? 'Fermer le menu Clayde' : 'Ouvrir le menu Clayde'}><span className="brand-mark">C</span></button>
-            <h1>{selectedAsset ? 'Bienvenue sur Clayde' : 'Markets'}</h1>
-          </div>
-          {wallet
-            ? <button className="account-chip" onClick={copyAddress} title="Copier l’adresse">{shorten(account, 7, 5)} <FaCopy /></button>
-            : <span className="network-chip"><span className="network-dot" />Ethereum · Sepolia</span>}
-        </header>}
+        {wallet && (walletView === 'asset-detail'
+          ? <header className="wallet-topbar asset-detail-topbar">
+            <BackButton className="asset-detail-back" onClick={goBackWalletView} disabled={busy} />
+            <button
+              className="asset-detail-favorite"
+              type="button"
+              aria-label={favoriteAssetIds.includes(detailAssetId) ? 'Retirer des favoris' : 'Ajouter aux favoris'}
+              aria-pressed={favoriteAssetIds.includes(detailAssetId)}
+              onClick={() => toggleFavorite(detailAssetId)}
+              disabled={!detailAssetId}
+            >
+              {favoriteAssetIds.includes(detailAssetId) ? <FaStar /> : <FaRegStar />}
+            </button>
+          </header>
+          : <header className="wallet-topbar">
+            <div className="wallet-topbar-brand">
+              <BackButton className="wallet-route-back" onClick={goBackWalletView} disabled={busy || walletView === 'home'} />
+              <button className="brand-menu-toggle" type="button" onClick={() => setSidebarOpen((open) => !open)} aria-label={sidebarOpen ? 'Fermer le menu Clayde' : 'Ouvrir le menu Clayde'}><span className="brand-mark">C</span></button>
+              <h1>{({
+                home: 'Accueil',
+                send: `Envoyer ${selectedAsset}`,
+                receive: `Recevoir ${selectedAsset}`,
+                activity: 'Activité',
+                market: 'Market',
+                tokens: 'Tous les tokens',
+                nfts: 'NFTs',
+                settings: 'Paramètres',
+              })[walletView] || 'Clayde Wallet'}</h1>
+            </div>
+            <div className="wallet-topbar-actions">
+              <WalletCurrencySelect
+                value={displayCurrency}
+                rates={exchangeRates}
+                loading={exchangeRatesLoading}
+                error={exchangeRatesError || currencyPreferenceError}
+                ratesError={exchangeRatesError}
+                onChange={setDisplayCurrency}
+                onRetry={() => setExchangeRatesRetry((retry) => retry + 1)}
+              />
+              <button className="account-chip" onClick={copyAddress} title="Copier l’adresse">{shorten(activeWalletAddress || account, 7, 5)} <FaCopy /></button>
+            </div>
+          </header>)}
         {error && <ErrorDialog error={error} onClose={() => setError('')} />}
         {notice && wallet && <div className="notice-banner" role="status">{notice}</div>}
         {wallet && transactionConfirmation && <TransactionConfirmationDialog
           transfer={transactionConfirmation}
-          address={account}
+          address={activeWalletAddress || account}
           onClose={() => setTransactionConfirmation(null)}
         />}
 
@@ -1222,192 +2416,279 @@ function App() {
           onBack={lockWallet}
         />}
 
-        {wallet && recoveryConfirmed && walletView === 'home' && <div className="wallet-view wallet-view-home" key={`home-${selectedAsset || 'choose'}`}>
-          {!selectedAsset
-            ? <MarketExplorer
-              quotes={marketQuotes}
-              stockQuotes={stockQuotes}
-              loading={marketLoading}
-              error={marketError}
-              stockLoading={stockLoading}
-              stockError={stockError}
-              onRetry={refreshMarketQuotes}
-              onRetryStocks={refreshStockQuotes}
-              onSelectAsset={chooseAsset}
-            />
-            : <>
-              <section className="wallet-hero">
-                <div className="wallet-hero-copy">
-                  <span>ACTIF SÉLECTIONNÉ · {selectedAsset}</span>
-                  <h2>{selectedAsset === 'CYD' ? 'Votre espace CYD' : 'Votre espace Ethereum'}</h2>
-                  {selectedAsset === 'CYD'
-                    ? <>
-                      <div className="wallet-supply"><strong>{Number(CHAIN.fundedSupply).toLocaleString('en-US')} CYD</strong><span>en circulation</span></div>
-                      <p>1 CYD = $1,000 · taux indicatif de démonstration. Les frais réseau sont payés en ETH.</p>
-                    </>
-                    : <p>Solde ETH natif sur Ethereum Mainnet. Les transactions sont réelles, irréversibles et les frais sont payés en vrai ETH.</p>}
-                  <button className="asset-switch" type="button" onClick={() => chooseAsset('')} disabled={busy}>Changer d’actif</button>
-                </div>
-                <AssetLogo
-                  asset={selectedAsset}
-                  className={`wallet-project-logo ${selectedAsset === 'ETH' ? 'eth-logo' : ''}`}
-                />
-              </section>
-              <section className="asset-grid" aria-label={`Solde ${selectedAsset}`}>
-                {selectedAsset === 'CYD'
-                  ? <>
-                    <article className="asset-card asset-primary">
-                      <AssetLogo asset="CYD" className="asset-symbol cyd-logo" />
-                      <span className="asset-meta">Solde<small>Valeur indicative : {balanceUsdValue === null ? 'Calcul en cours…' : formatIndicativeUsd(balanceUsdValue)}</small></span>
-                      <strong>{balance || '…'} <small>CYD</small></strong>
-                    </article>
-                    <article className="asset-card">
-                      <AssetLogo asset="ETH" className="asset-symbol eth-symbol" />
-                      <span className="asset-meta">ETH pour les frais<small>Ethereum Sepolia · CYD</small></span>
-                      <div className="asset-balance-row">
-                        <strong>{sepoliaEthBalance || '…'} <small>ETH</small></strong>
-                        <a
-                          className="faucet-link"
-                          href="https://sepolia-faucet.pk910.de/"
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          aria-label="Obtenir des ETH de test avec le faucet Sepolia PoW de PK910"
-                        >
-                          Obtenir des ETH de test <FaExternalLinkAlt />
-                        </a>
-                      </div>
-                    </article>
-                  </>
-                  : <article className="asset-card asset-primary">
-                    <AssetLogo asset="ETH" className="asset-symbol eth-symbol" />
-                    <span className="asset-meta">
-                      Solde ETH natif
-                      <small>Ethereum Mainnet · Réseau réel</small>
-                      <small>Valeur indicative : {balanceUsdValue === null
-                        ? marketLoading ? 'Chargement du cours…' : 'Cours ETH indisponible'
-                        : formatIndicativeUsd(balanceUsdValue)}</small>
-                    </span>
-                    <strong>{ethBalance || '…'} <small>ETH</small></strong>
-                  </article>}
-              </section>
-              <section className="wallet-actions" aria-label={`Actions ${selectedAsset}`}>
-                <button onClick={openTransfer}><FaArrowUp />Envoyer</button>
-                <button onClick={openReceive}><FaArrowDown />Recevoir</button>
-                <button onClick={() => { setBuyDialogClosing(false); setBuyDialogOpen(true); }}><FaCreditCard />Acheter</button>
-              </section>
-              {selectedAsset === 'CYD'
-                ? <HistoryPanel
-                  account={account}
-                  history={history.slice(0, 5)}
-                  historyTotal={historyTotal}
-                  historyError={historyError}
-                  historyLoading={historyLoading}
-                  onViewAll={() => navigateWalletView('activity')}
-                />
-                : <section className="panel asset-history-note">
-                  <h2>Historique ETH</h2>
-                  <p>Les transferts ETH sont confirmés sur Ethereum Mainnet. Consultez l’activité de cette adresse sur Etherscan.</p>
-                  <a href={`${ETHEREUM_MAINNET.explorerUrl}/address/${account}`} target="_blank" rel="noreferrer">Voir l’adresse sur Etherscan <FaExternalLinkAlt /></a>
-                </section>}
-              <MarketExplorer
-                compact
-                quotes={marketQuotes}
-                stockQuotes={stockQuotes}
-                loading={marketLoading}
-                error={marketError}
-                stockLoading={stockLoading}
-                stockError={stockError}
-                onRetry={refreshMarketQuotes}
-                onRetryStocks={refreshStockQuotes}
-                onSelectAsset={chooseAsset}
-                selectedAsset={selectedAsset}
-              />
-            </>}
+        {wallet && recoveryConfirmed && walletView === 'home' && <div className="wallet-view wallet-view-home" key={`home-${selectedAsset}`}>
+          <section className="trust-home-promo">
+            <span className="trust-home-promo-icon"><FaWallet /></span>
+            <span><strong>Votre portefeuille Clayde</strong><small>Vos actifs, au même endroit</small></span>
+            <button type="button" onClick={openReceive} aria-label="Afficher l’adresse de réception"><FaArrowDown /></button>
+          </section>
+
+          <section className="trust-home-balance" aria-label="Valeur partielle estimée du portefeuille">
+            <span className="trust-home-eyebrow">VALEUR PARTIELLE ESTIMÉE · {displayCurrency}</span>
+            <strong>{formatBalanceCurrency(portfolioUsdValue, displayCurrency, exchangeRates)}</strong>
+            <small>{portfolioError
+              ? `Lecture partielle : ${portfolioError}. Les autres soldes vérifiables restent inclus.`
+              : portfolioUsdValue === null
+                ? marketLoading ? 'Chargement des soldes BTC, DOGE, Ethereum et des cours…' : 'Valeur indisponible sans soldes et cours vérifiables.'
+                : `${marketError ? 'Derniers cours connus' : 'Cours indicatifs Kraken'}. BTC, DOGE, SOL, TRX, ETH, ERC-20 Ethereum Mainnet et AVAX C-Chain inclus ; CYD Sepolia et les réseaux non connectés exclus.`}</small>
+          </section>
+          {marketError && <div className="market-live-warning" role="status">
+            <span>{marketError}</span>
+            <button type="button" onClick={() => void refreshMarketQuotes()} disabled={marketLoading}>
+              {marketLoading ? 'Actualisation…' : 'Réessayer'}
+            </button>
+          </div>}
+
+          <section className="trust-home-actions" aria-label="Actions du portefeuille">
+            <button type="button" onClick={openTransfer}><span><FaArrowUp /></span>Envoyer</button>
+            <button type="button" onClick={openReceive}><span><FaArrowDown /></span>Recevoir</button>
+            <button type="button" onClick={() => openTrade('buy')}><span><FaPlus /></span>Acheter</button>
+          </section>
+
+          <HomeAssetList
+            title="Token"
+            assets={homeTokenAssets}
+            balances={{ CYD: balance, ...portfolioBalances }}
+            balanceErrors={{ CYD: cydBalanceError, ...portfolioBalanceErrors }}
+            displayCurrency={displayCurrency}
+            exchangeRates={exchangeRates}
+            selectedAsset={selectedAsset}
+            onOpenAsset={(asset) => openAssetDetails(asset, 'home')}
+            onViewAll={() => navigateWalletView('tokens')}
+          />
+
+          <button className="trust-home-nft-link" type="button" onClick={() => navigateWalletView('nfts')}>
+            <strong>NFT</strong>
+            <FaChevronRight aria-hidden="true" />
+          </button>
+
+          <button className="trust-home-market-link" type="button" onClick={() => navigateWalletView('market')}>
+            <span><FaChartLine /><strong>Market</strong><small>Découvrir les crypto-actifs et les actions</small></span>
+            <FaChevronRight />
+          </button>
         </div>}
 
+        {wallet && recoveryConfirmed && walletView === 'tokens' && <div className="wallet-view wallet-view-tokens" key="tokens">
+          <HomeAssetList
+            title="Tous les tokens"
+            assets={allTokenAssets}
+            balances={{ CYD: balance, ...portfolioBalances }}
+            balanceErrors={{ CYD: cydBalanceError, ...portfolioBalanceErrors }}
+            displayCurrency={displayCurrency}
+            exchangeRates={exchangeRates}
+            selectedAsset={selectedAsset}
+            onOpenAsset={(asset) => openAssetDetails(asset, 'tokens')}
+          />
+        </div>}
+
+        {wallet && recoveryConfirmed && walletView === 'market' && <div className="wallet-view wallet-view-market" key="market">
+          <MarketExplorer
+            quotes={marketQuotes}
+            stockQuotes={stockQuotes}
+            loading={marketLoading}
+            error={marketError}
+            stockLoading={stockLoading}
+            stockError={stockError}
+            onRetry={refreshMarketQuotes}
+            onRetryStocks={refreshStockQuotes}
+            onOpenAsset={openAssetDetails}
+            selectedAsset={selectedAsset}
+          />
+        </div>}
+
+        {wallet && recoveryConfirmed && walletView === 'asset-detail' && <AssetDetailPage
+          asset={detailAsset}
+          onDetailsLoaded={setDetailQuote}
+          address={getWalletAssetAddress(
+            wallet,
+            detailAsset?.walletAsset,
+            account,
+            bitcoinWalletAddress,
+            solanaWalletAddress,
+            tronWalletAddress,
+          )}
+          balance={detailAsset?.walletAsset === 'CYD' ? balance : portfolioBalances[detailAsset?.walletAsset] || ''}
+          balanceError={detailAsset?.walletAsset === 'CYD' ? cydBalanceError : portfolioBalanceErrors[detailAsset?.walletAsset] || ''}
+          testEthBalance={detailAsset?.walletAsset === 'CYD' ? sepoliaEthBalance : ''}
+          showChart={detailSource === 'market'}
+          displayCurrency={displayCurrency}
+          exchangeRates={exchangeRates}
+          exchangeRatesLoading={exchangeRatesLoading}
+          exchangeRatesError={exchangeRatesError || currencyPreferenceError}
+          ratesError={exchangeRatesError}
+          onCurrencyChange={setDisplayCurrency}
+          onRetryExchangeRates={() => setExchangeRatesRetry((retry) => retry + 1)}
+          history={history}
+          historyTotal={historyTotal}
+          historyError={historyError}
+          historyLoading={historyLoading}
+          busy={busy}
+          onBack={goBackWalletView}
+          onSend={() => { if (detailAsset?.walletAsset) void chooseAsset(detailAsset.walletAsset, 'send'); }}
+          onReceive={() => { if (detailAsset?.walletAsset) void chooseAsset(detailAsset.walletAsset, 'receive'); }}
+          onLoadMoreHistory={loadMoreHistory}
+        />}
+
+        {wallet && recoveryConfirmed && walletView === 'nfts' && <NFTGalleryPage
+          items={nftItems}
+          demoItems={DEMO_NFT_ITEMS}
+          loading={nftLoading}
+          loadingMore={nftLoadingMore}
+          error={nftError}
+          hasMore={Object.values(nftCursors).some(Boolean)}
+          onRetry={retryWalletNfts}
+          onLoadMore={loadMoreWalletNfts}
+        />}
+
         {wallet && recoveryConfirmed && walletView === 'send' && <section className="panel send-card wallet-view wallet-view-send" key="send">
-          <div className="section-intro"><span className="section-icon">{selectedAsset === 'ETH' ? <FaEthereum /> : <FaPaperPlane />}</span><div><h2>Envoyer {selectedAsset}</h2><p>Vérifiez l’adresse et les frais avant de signer la transaction sur {selectedAsset === 'ETH' ? 'Ethereum Mainnet' : 'Sepolia'}.</p></div></div>
-          <form className="send-form" onSubmit={submitTransfer}>
+          <div className="section-intro"><span className="section-icon">{selectedAsset === 'ETH' ? <FaEthereum /> : <FaPaperPlane />}</span><div><h2>{selectedAsset ? `Envoyer ${selectedAsset}` : 'Envoyer des fonds'}</h2><p>{selectedAsset ? `Vérifiez l’adresse et les frais avant de signer la transaction sur ${getWalletAssetNetworkName(selectedAsset)}.` : 'Choisissez le réseau avant de renseigner le transfert.'}</p></div></div>
+          <WalletNetworkSelector
+            value={getWalletNetworkValue(selectedAsset)}
+            label="Réseau d’envoi"
+            allowEmpty
+            disabled={busy}
+            onChange={(network) => {
+              const asset = getWalletAssetForNetwork(network, selectedAsset);
+              if (!asset || asset === selectedAsset) return;
+              setRecipient('');
+              void chooseAsset(asset, 'send');
+            }}
+          />
+          {selectedAsset ? <form className="send-form" onSubmit={submitTransfer}>
             <label htmlFor="recipient">Adresse du bénéficiaire</label>
-            <input id="recipient" value={recipient} onChange={(event) => setRecipient(event.target.value)} placeholder="0x…" autoComplete="off" disabled={busy} required />
+            <input id="recipient" value={recipient} onChange={(event) => setRecipient(event.target.value)} placeholder={isBitcoinWalletAsset(selectedAsset) ? 'bc1…' : isDogecoinWalletAsset(selectedAsset) ? 'D…' : isSolanaWalletAsset(selectedAsset) ? 'Adresse Solana…' : isTronWalletAsset(selectedAsset) ? 'T…' : '0x…'} autoComplete="off" disabled={busy} required />
             <div className="amount-label-row">
               <label htmlFor="amount">Montant à envoyer</label>
-              {walletSource !== 'metamask' && <button className="metamask-inline" type="button" onClick={connectMetaMask} disabled={busy}><span className="metamask-mark">M</span>Connecter MetaMask</button>}
             </div>
             <div className="wallet-amount-input"><input id="amount" inputMode="decimal" value={amount} onChange={(event) => setAmount(event.target.value)} placeholder="0.00" disabled={busy} required /><span>{selectedAsset}</span></div>
-            {selectedAsset === 'CYD'
+            {isUtxoWalletAsset(selectedAsset)
+              ? <small className="minimum-amount">{isBitcoinWalletAsset(selectedAsset) ? 'Bitcoin Mainnet · montant minimum 546 satoshis · frais payés en BTC.' : 'Dogecoin Mainnet · montant minimum 1 DOGE · frais payés en DOGE.'}</small>
+              : isSolanaWalletAsset(selectedAsset)
+                ? <small className="minimum-amount">Solana Mainnet · montant et frais réseau payés en SOL; signature dans le wallet local.</small>
+              : isTronWalletAsset(selectedAsset)
+                ? <small className="minimum-amount">TRON Mainnet · montant et frais estimés payés en TRX; signature dans le wallet local.</small>
+              : selectedAsset === 'CYD'
               ? <small className="minimum-amount">Montant minimum : {MIN_CYD_TRANSFER.replace('.', ',')} CYD.</small>
-              : <small className="minimum-amount">Montant ETH Mainnet. Le solde doit couvrir le montant et les frais réels du réseau.</small>}
-            <div className="fee-summary"><span>Solde disponible</span><strong>{selectedAsset === 'ETH' ? ethBalance || '0' : balance || '0'} {selectedAsset}</strong><span>Frais estimés</span><strong>{feeLoading ? 'Estimation…' : fee ? `${fee} ETH` : '—'}</strong><small>{selectedAsset === 'ETH' ? 'Frais réels Ethereum Mainnet' : `Frais Sepolia · solde ETH disponible : ${sepoliaEthBalance || '…'} ETH`}</small></div>
+              : selectedAsset === 'ETH'
+                ? <small className="minimum-amount">Solde ETH requis pour le montant et les frais réels du réseau.</small>
+                : isAvalancheWalletAsset(selectedAsset)
+                  ? <small className="minimum-amount">Transfert AVAX natif sur Avalanche C-Chain.</small>
+                  : <small className="minimum-amount">Transfert ERC-20 sur Ethereum Mainnet ; le portefeuille doit aussi avoir de l’ETH pour les frais.</small>}
+            <div className="fee-summary"><span>Solde disponible</span><strong>{selectedAsset === 'CYD' ? balance || '0' : portfolioBalances[selectedAsset] || '0'} {selectedAsset}</strong><span>Frais estimés</span><strong>{feeLoading ? 'Estimation…' : fee ? `${fee} ${isUtxoWalletAsset(selectedAsset) || isSolanaWalletAsset(selectedAsset) || isTronWalletAsset(selectedAsset) || isAvalancheWalletAsset(selectedAsset) ? selectedAsset : 'ETH'}` : '—'}</strong><small>{selectedAsset === 'CYD' ? `Frais Sepolia · solde ETH disponible : ${sepoliaEthBalance || '…'} ETH` : isBitcoinWalletAsset(selectedAsset) ? 'Frais estimés via Blockstream · transaction signée dans le wallet local' : isUtxoWalletAsset(selectedAsset) ? `Frais ${getWalletAssetNetworkName(selectedAsset)} · payés en ${selectedAsset}${isDogecoinWalletAsset(selectedAsset) ? ' · diffusion via Worker Cloudflare configuré' : ''}` : isSolanaWalletAsset(selectedAsset) ? 'Frais estimés via Solana Mainnet · transaction signée dans le wallet local' : isTronWalletAsset(selectedAsset) ? 'Frais TRON Mainnet · bande passante et activation éventuelle prises en compte; signature locale' : isAvalancheWalletAsset(selectedAsset) ? 'Frais Avalanche C-Chain · payés en AVAX' : 'Frais Ethereum Mainnet · payés en ETH'}</small></div>
             {feeError && <small className="fee-error" role="alert">{feeError}</small>}
             <button className="primary-button" disabled={busy} type="submit">Vérifier le transfert</button>
           </form>
+            : <p className="send-network-empty" role="status">Sélectionnez l’un des réseaux connectés pour continuer.</p>}
           {transferReview && <div className="transfer-review" role="region" aria-label="Vérification du transfert">
-            <h3>Confirmer les détails</h3><dl><dt>Réseau</dt><dd>{transferReview.asset === 'ETH' ? 'Ethereum Mainnet · transaction réelle' : 'Ethereum Sepolia · CYD'}</dd><dt>Destinataire</dt><dd className="mono">{transferReview.recipient}</dd><dt>Montant</dt><dd>{transferReview.amount} {transferReview.asset}</dd><dt>Frais estimés</dt><dd>{formatEthUnits(transferReview.fee, 18)} ETH</dd></dl>
+            <h3>Confirmer les détails</h3><dl><dt>Réseau</dt><dd>{getWalletAssetNetworkName(transferReview.asset)} · transaction réelle</dd><dt>Destinataire</dt><dd className="mono">{transferReview.recipient}</dd><dt>Montant</dt><dd>{transferReview.amount} {transferReview.asset}</dd><dt>Frais estimés</dt><dd>{getWalletAssetTransferFee(transferReview.asset, transferReview.fee)}</dd></dl>
             <div className="review-actions"><button className="secondary-button" onClick={() => setTransferReview(null)} disabled={busy}>Modifier</button><button className="primary-button" onClick={confirmTransfer} disabled={busy}>{busy ? 'En attente…' : 'Confirmer et envoyer'}</button></div>
           </div>}
         </section>}
 
         {wallet && recoveryConfirmed && walletView === 'receive' && <section className="panel receive-card wallet-view wallet-view-receive" key="receive">
-          <span className="receive-icon">{selectedAsset === 'ETH' ? <FaEthereum /> : <FaArrowDown />}</span><h2>Recevoir {selectedAsset}</h2>
-          <p>Scannez ce code pour ouvrir l’écran d’envoi avec votre adresse et l’actif déjà renseignés.{selectedAsset === 'CYD' ? ` Montant minimum : ${MIN_CYD_TRANSFER.replace('.', ',')} CYD.` : ' L’expéditeur choisit le montant en ETH.'}</p>
+          <span className="receive-icon">{selectedAsset === 'ETH' ? <FaEthereum /> : <FaArrowDown />}</span><h2>Recevoir</h2>
+          <WalletNetworkSelector
+            value={getWalletNetworkValue(selectedAsset)}
+            disabled={busy}
+            onChange={(network) => {
+              const selectedNetworkAsset = getWalletAssetForNetwork(network, selectedAsset);
+              if (selectedNetworkAsset) void chooseAsset(selectedNetworkAsset, 'receive');
+            }}
+          />
+          <p>Adresse du wallet actif pour {selectedAsset} · {getWalletAssetNetworkName(selectedAsset)}.</p>
+          <p className="receive-network-warning" role="note">
+            Envoyez uniquement {selectedAsset} via {getWalletAssetNetworkName(selectedAsset)} à cette adresse. Un autre réseau ou actif peut entraîner une perte définitive.
+            {selectedAsset === 'CYD' ? ` CYD est un jeton de test Sepolia; minimum ${MIN_CYD_TRANSFER.replace('.', ',')} CYD.` : ''}
+          </p>
           {qrCode
-            ? <img className="receive-qr" src={qrCode} alt={`Code QR pour ouvrir l’envoi de ${selectedAsset} vers cette adresse`} />
+            ? <img className="receive-qr" src={qrCode} alt={`Adresse ${selectedAsset} sur ${getWalletAssetNetworkName(selectedAsset)} à scanner`} />
             : <div className="receive-qr-placeholder" role="status">Génération du code QR…</div>}
-          <div className="receive-address mono">{account}</div>
+          <div className="receive-address mono">{activeWalletAddress}</div>
           <div className="receive-actions">
             <button className="secondary-button" onClick={copyAddress}><FaCopy />Copier l’adresse</button>
             <button className="secondary-button" onClick={shareReceiveAddress}><FaShareAlt />Partager</button>
           </div>
-          <small className="receive-network-note">Réseau {selectedAsset === 'ETH' ? 'Ethereum Mainnet' : 'Sepolia'} · aucun montant n’est imposé au destinataire.</small>
+          <small className="receive-network-note">Adresse de réception · aucun montant n’est imposé au destinataire.</small>
+          {isBitcoinWalletAsset(selectedAsset) && <details className="bitcoin-watch-panel">
+            <summary>Suivre une ancienne adresse BTC (lecture seule)</summary>
+            <p>Collez uniquement son adresse publique pour continuer à consulter son solde. Cette adresse ne sera pas utilisée pour recevoir ni envoyer des BTC depuis le wallet local.</p>
+            <form onSubmit={handleSaveBitcoinWatchAddress}>
+              <label htmlFor="bitcoin-watch-address">Adresse publique Bitcoin Mainnet</label>
+              <input
+                id="bitcoin-watch-address"
+                value={bitcoinWatchAddressInput}
+                onChange={(event) => setBitcoinWatchAddressInput(event.target.value)}
+                placeholder="bc1…"
+                autoComplete="off"
+              />
+              <button className="secondary-button" type="submit">Enregistrer pour lecture seule</button>
+            </form>
+            {bitcoinWatchError && <p className="bitcoin-watch-error" role="alert">{bitcoinWatchError}</p>}
+            {bitcoinWatchAddress && <div className="bitcoin-watch-result">
+              <strong>Ancienne adresse · lecture seule</strong>
+              <span className="mono">{bitcoinWatchAddress}</span>
+              <span>Solde observé : {bitcoinWatchLoading ? 'chargement…' : bitcoinWatchBalance ? `${bitcoinWatchBalance} BTC` : bitcoinWatchError ? 'indisponible' : '0 BTC'}</span>
+              <a href={getWalletAssetAddressExplorerUrl('BTC', bitcoinWatchAddress)} target="_blank" rel="noreferrer">Voir sur l’explorateur</a>
+              <button
+                className="secondary-button"
+                type="button"
+                onClick={handleClearBitcoinWatchAddress}
+              >Retirer l’adresse observée</button>
+            </div>}
+          </details>}
         </section>}
 
-        {wallet && recoveryConfirmed && walletView === 'activity' && selectedAsset === 'CYD' && <div className="wallet-view wallet-view-activity" key="activity">
-          <HistoryPanel
-            account={account}
-            history={history}
-            historyTotal={historyTotal}
-            historyError={historyError}
-            historyLoading={historyLoading}
-            onLoadMore={loadMoreHistory}
-          />
+        {wallet && recoveryConfirmed && walletView === 'activity' && <div className="wallet-view wallet-view-activity" key="activity">
+          {selectedAsset === 'CYD'
+            ? <HistoryPanel
+              account={account}
+              history={history}
+              historyTotal={historyTotal}
+              historyError={historyError}
+              historyLoading={historyLoading}
+              onLoadMore={loadMoreHistory}
+            />
+            : <section className="panel asset-history-note">
+              <h2>Historique {selectedAsset || 'ETH'}</h2>
+              <p>Consultez les opérations de cette adresse sur l’explorateur de {getWalletAssetNetworkName(selectedAsset)}.</p>
+              <a href={getWalletAssetAddressExplorerUrl(selectedAsset, activeWalletAddress)} target="_blank" rel="noreferrer">
+                Voir l’activité sur {isBitcoinWalletAsset(selectedAsset) ? 'mempool.space' : isDogecoinWalletAsset(selectedAsset) ? 'Blockchair' : isSolanaWalletAsset(selectedAsset) ? 'Solscan' : isTronWalletAsset(selectedAsset) ? 'Tronscan' : isAvalancheWalletAsset(selectedAsset) ? 'Snowtrace' : 'Etherscan'} <FaExternalLinkAlt />
+              </a>
+            </section>}
         </div>}
 
         {wallet && recoveryConfirmed && walletView === 'settings' && <section className="panel settings-card wallet-view wallet-view-settings" key="settings">
           <h2>Paramètres du portefeuille</h2>
-          <dl><dt>Réseau actif</dt><dd>{selectedAsset === 'ETH' ? 'Ethereum Mainnet · transactions réelles' : selectedAsset === 'CYD' ? 'Ethereum Sepolia · CYD' : 'Selon l’actif choisi'}</dd><dt>Contrat CYD</dt><dd className="mono">{CHAIN.tokenAddress || 'À configurer après déploiement'}</dd><dt>Frais</dt><dd>{selectedAsset === 'ETH' ? 'ETH réel sur Ethereum Mainnet' : 'ETH de test sur Sepolia'}</dd><dt>Adresse</dt><dd className="mono">{account}</dd></dl>
-          <p>{walletSource === 'metamask'
-            ? 'Ce wallet est géré et signé par MetaMask. La phrase secrète ne quitte pas son extension.'
-            : 'Le keystore est chiffré dans le stockage local de ce navigateur. Gardez une sauvegarde et ne partagez jamais votre phrase de récupération.'}</p>
+          <dl><dt>Réseau actif</dt><dd>{selectedAsset === 'CYD' ? 'Ethereum Sepolia · CYD de test' : `${getWalletAssetNetworkName(selectedAsset)} · transactions réelles`}</dd><dt>Contrat CYD</dt><dd className="mono">{CHAIN.tokenAddress || 'À configurer après déploiement'}</dd><dt>Frais</dt><dd>{selectedAsset === 'CYD' ? 'ETH de test sur Sepolia' : isUtxoWalletAsset(selectedAsset) ? `${selectedAsset} sur ${getWalletAssetNetworkName(selectedAsset)}` : isSolanaWalletAsset(selectedAsset) ? 'SOL sur Solana Mainnet' : isTronWalletAsset(selectedAsset) ? 'TRX sur TRON Mainnet' : isAvalancheWalletAsset(selectedAsset) ? 'AVAX sur Avalanche C-Chain' : 'ETH réel sur Ethereum Mainnet'}</dd><dt>Adresse</dt><dd className="mono">{activeWalletAddress}</dd></dl>
+          <p>Le keystore est chiffré dans le stockage local de ce navigateur. Gardez une sauvegarde et ne partagez jamais votre phrase de récupération.</p>
           <div className="settings-actions">
             <button className="secret-phrase-button" type="button" onClick={openSecretPhraseWarning}>
               Afficher la phrase secrète
             </button>
-            {walletSource === 'local' && <button className="secondary-button" onClick={backupWallet}><FaWallet />Télécharger le keystore chiffré</button>}
+            <button className="secondary-button" onClick={backupWallet}><FaWallet />Télécharger le keystore chiffré</button>
             <button className="secondary-button" onClick={lockWallet}>Verrouiller le portefeuille</button>
           </div>
-          <p className="security-warning">CYD fonctionne sur Sepolia. Les transferts ETH utilisent Ethereum Mainnet et engagent de vrais actifs : ils sont irréversibles et doivent être vérifiés avant confirmation.</p>
+          <p className="security-warning">CYD fonctionne sur Sepolia et reste un jeton de test. ETH, les ERC-20 configurés et AVAX utilisent leurs réseaux Mainnet et engagent de vrais actifs : les transferts sont irréversibles et doivent être vérifiés avant confirmation.</p>
         </section>}
 
-        {wallet && <nav className="wallet-bottom-nav" aria-label="Navigation du portefeuille">
+        {wallet && walletView !== 'asset-detail' && <nav className="wallet-bottom-nav" aria-label="Navigation du portefeuille">
           <button className={walletView === 'home' ? 'active' : ''} onClick={() => navigateWalletView('home')}><FaHome />Accueil</button>
-          <button className={walletView === 'send' ? 'active' : ''} onClick={openTransfer}><FaPaperPlane />Envoyer</button>
-          <button className={walletView === 'receive' ? 'active' : ''} onClick={openReceive}><FaArrowDown />Recevoir</button>
+          <button className={walletView === 'activity' ? 'active' : ''} onClick={() => navigateWalletView('activity')}><FaHistory />Activité</button>
+          <button className={walletView === 'market' ? 'active' : ''} onClick={() => navigateWalletView('market')}><FaChartLine />Market</button>
           <button className={walletView === 'settings' ? 'active' : ''} onClick={() => navigateWalletView('settings')}><FaCog />Réglages</button>
         </nav>}
 
-        {wallet && buyDialogOpen && <div className={`buy-overlay ${buyDialogClosing ? 'is-closing' : ''}`}>
-          <section className="buy-dialog" role="dialog" aria-modal="true" aria-labelledby="buy-dialog-title">
-            <BackButton className="dialog-back-button" onClick={closeBuyDialog} />
-            <button className="buy-dialog-close" type="button" onClick={closeBuyDialog} aria-label="Fermer">×</button>
-            <span className="buy-dialog-icon"><FaCreditCard /></span>
-            <h2 id="buy-dialog-title">Acheter {selectedAsset}</h2>
-            <p>Visa et Mastercard nécessitent un prestataire de paiement. Aucun achat par carte n’est encore disponible pour {selectedAsset}; ce bouton n’effectue aucune transaction.</p>
-            <div className="card-payment-options"><span>VISA</span><span>Mastercard</span></div>
-            <small>Aucune donnée bancaire n’est demandée ni enregistrée par cette application.</small>
-            <button className="primary-button" type="button" onClick={closeBuyDialog}>Compris</button>
-          </section>
-        </div>}
+        {wallet && buyDialogOpen && tradeAsset && <TradeSheet
+          mode={tradeMode}
+          asset={tradeAsset}
+          balance={tradeAsset.walletAsset === 'CYD' ? balance : portfolioBalances[tradeAsset.walletAsset] || ''}
+          priceUsd={tradePrice}
+          amountUsd={tradeAmount}
+          closing={buyDialogClosing}
+          onAmountChange={setTradeAmount}
+          onClose={closeBuyDialog}
+          onFund={openTradeFunding}
+        />}
 
         {wallet && aboutDialogOpen && <div className={`about-overlay ${aboutDialogClosing ? 'is-closing' : ''}`}>
           <section className="about-dialog" role="dialog" aria-modal="true" aria-labelledby="about-dialog-title">
@@ -1418,15 +2699,15 @@ function App() {
             <h2 id="about-dialog-title">À propos</h2>
             <section>
               <h3>Rôle de l’application</h3>
-              <p>Clayde Wallet permet de gérer des actifs numériques, de consulter les soldes et l’activité, et d’envoyer ou recevoir des fonds. CYD est disponible sur Sepolia ; ETH est proposé sur Ethereum Mainnet.</p>
+              <p>Clayde Wallet permet de gérer des actifs numériques, de consulter les soldes et l’activité, et d’envoyer ou recevoir des fonds sans wallet externe. CYD est un jeton de test sur Sepolia; ETH et les ERC-20 configurés sont sur Ethereum Mainnet, AVAX sur Avalanche C-Chain, BTC et DOGE sur leurs réseaux Mainnet respectifs.</p>
             </section>
             <section>
               <h3>Ce qui la distingue</h3>
-              <p>Vous pouvez créer ou importer un portefeuille, ou vous connecter avec MetaMask. Les portefeuilles créés dans l’application sont chiffrés dans le stockage de ce navigateur. MetaMask garde la gestion et la signature de ses comptes dans son extension.</p>
+              <p>Vous pouvez créer ou importer un portefeuille autonome, sans extension de wallet. Les portefeuilles sont chiffrés dans le stockage de ce navigateur; les clés locales signent les réseaux EVM, BTC, DOGE et SOL. Les soldes ne sont pas migrés : restaurez la même phrase de récupération pour retrouver les adresses correspondantes.</p>
             </section>
             <section>
               <h3>Politique de confidentialité — résumé</h3>
-              <p>L’application ne crée pas de compte central et ne vous demande pas votre phrase secrète pour utiliser MetaMask. Pour afficher les soldes et l’historique, votre adresse publique est transmise aux fournisseurs RPC et à l’indexeur utilisés par le réseau ; ces services peuvent recevoir votre adresse IP et les détails techniques des requêtes. Les cours crypto sont demandés à CoinGecko sans transmettre l’adresse du portefeuille. Les symboles boursiers sont transmis à Finnhub par l’intermédiaire du Worker Cloudflare ; ni l’adresse ni le solde du portefeuille ne sont inclus dans cette demande. Les transactions inscrites sur une blockchain sont publiques.</p>
+              <p>L’application ne crée pas de compte central. Pour afficher les soldes, l’adresse publique est transmise aux fournisseurs RPC ou d’indexation concernés; ces services peuvent recevoir votre adresse IP et les détails techniques des requêtes. La phrase de récupération reste dans le wallet local déverrouillé; seule une transaction déjà signée est envoyée au réseau. Les cours crypto et actions ainsi que les taux de conversion sont demandés à leurs fournisseurs publics, sans transmettre l’adresse du portefeuille. Les transactions inscrites sur une blockchain sont publiques.</p>
               <p>Pour restaurer un wallet local après actualisation, sa clé déchiffrée est conservée temporairement dans le stockage de session de cet onglet. Elle est effacée lorsque vous verrouillez le wallet ou fermez l’onglet. Évitez les appareils partagés ou non fiables.</p>
               <p>Le portefeuille local chiffré est conservé dans le navigateur : sauvegardez-le et gardez votre phrase de récupération hors ligne. La suppression des données du navigateur peut effacer ce portefeuille. Ne partagez jamais votre phrase secrète ou votre mot de passe.</p>
             </section>
@@ -1452,7 +2733,7 @@ function App() {
           onClose={closeSecretPhraseDialog}
         />}
 
-        {wallet && <footer className="wallet-footer">Clayde Wallet · réseau selon l’actif · <a href={selectedAsset === 'ETH' ? `${ETHEREUM_MAINNET.explorerUrl}/address/${account}` : CHAIN.explorerUrl} onClick={selectedAsset === 'ETH' ? undefined : (event) => navigateToSite(event, CHAIN.explorerUrl, 'ClaydeScan')}>Explorer les transactions</a></footer>}
+        {wallet && <footer className="wallet-footer">Clayde Wallet · réseau selon l’actif · <a href={getWalletAssetAddressExplorerUrl(selectedAsset, activeWalletAddress)} onClick={isEthereumMainnetWalletAsset(selectedAsset) || isAvalancheWalletAsset(selectedAsset) || isUtxoWalletAsset(selectedAsset) || isSolanaWalletAsset(selectedAsset) || isTronWalletAsset(selectedAsset) ? undefined : (event) => navigateToSite(event, CHAIN.explorerUrl, 'ClaydeScan')}>Explorer les transactions</a></footer>}
       </main>
       {navigationTarget && <div className="navigation-transition" role="status" aria-live="polite">
         <span className="navigation-transition-mark">C</span>
@@ -1479,14 +2760,13 @@ function BackButton({ onClick, className = '', disabled = false }) {
 }
 
 function TransactionConfirmationDialog({ transfer, address, onClose }) {
-  const isCyd = transfer.asset === 'CYD';
+  const isPending = transfer.status === 'pending';
+  const isAvax = isAvalancheWalletAsset(transfer.asset);
+  const isSolana = isSolanaWalletAsset(transfer.asset);
+  const isUtxo = isUtxoWalletAsset(transfer.asset);
   const explorerUrl = transfer.hash
-    ? isCyd
-      ? `${CHAIN.explorerUrl}?search=${transfer.hash}`
-      : `${ETHEREUM_MAINNET.explorerUrl}/tx/${transfer.hash}`
-    : isCyd
-      ? `${CHAIN.explorerUrl}?search=${address}`
-      : `${ETHEREUM_MAINNET.explorerUrl}/address/${address}`;
+    ? getWalletAssetExplorerUrl(transfer.asset, 'tx', transfer.hash)
+    : getWalletAssetAddressExplorerUrl(transfer.asset, address);
 
   return (
     <div className="incoming-transfer-overlay">
@@ -1498,22 +2778,24 @@ function TransactionConfirmationDialog({ transfer, address, onClose }) {
         aria-describedby="incoming-transfer-message"
       >
         <BackButton className="dialog-back-button" onClick={onClose} />
-        <span className="incoming-transfer-icon"><FaCheckCircle /></span>
-        <p className="incoming-transfer-kicker">TRANSACTION CONFIRMÉE</p>
-        <h2 id="incoming-transfer-title">Votre envoi est confirmé</h2>
+        <span className="incoming-transfer-icon">{isPending ? <FaArrowUp /> : <FaCheckCircle />}</span>
+        <p className="incoming-transfer-kicker">{isPending ? 'TRANSACTION DIFFUSÉE' : 'TRANSACTION CONFIRMÉE'}</p>
+        <h2 id="incoming-transfer-title">{isPending ? 'Votre envoi est diffusé' : 'Votre envoi est confirmé'}</h2>
         <strong className="incoming-transfer-amount">
           −{transfer.amount} {transfer.asset}
         </strong>
-        <p id="incoming-transfer-message">Le transfert est confirmé sur {isCyd ? 'Ethereum Sepolia' : 'Ethereum Mainnet'}.</p>
+        <p id="incoming-transfer-message">{isPending
+          ? `La transaction a été diffusée sur ${getWalletAssetNetworkName(transfer.asset)} et attend une confirmation.`
+          : `Le transfert est confirmé sur ${getWalletAssetNetworkName(transfer.asset)}.`}</p>
         {transfer.to && (
           <p className="incoming-transfer-sender">
             Vers : <span className="mono">{shorten(transfer.to, 8, 6)}</span>
           </p>
         )}
-        {transfer.fee && <p className="incoming-transfer-sender">Frais réseau : {transfer.fee} ETH</p>}
-        <p className="incoming-transfer-balance">
+        {transfer.fee && <p className="incoming-transfer-sender">Frais réseau : {transfer.fee} {isUtxo ? transfer.asset : isAvax ? 'AVAX' : isSolana ? 'SOL' : 'ETH'}</p>}
+        {!isPending && <p className="incoming-transfer-balance">
           Solde après transaction : <strong>{transfer.balance || 'mise à jour indisponible'}{transfer.balance ? ` ${transfer.asset}` : ''}</strong>
-        </p>
+        </p>}
         <a href={explorerUrl} target="_blank" rel="noopener noreferrer">
           Voir la transaction sur l’explorateur <FaExternalLinkAlt />
         </a>
@@ -1528,12 +2810,23 @@ function getFriendlyError(error) {
     ? error
     : error?.shortMessage || error?.message || '';
   const message = rawMessage.toLowerCase();
-  const code = typeof error === 'object' && error ? String(error.code || '').toLowerCase() : '';
 
   if (/incorrect password|invalid password|could not decrypt|wrong password/.test(message)) {
     return {
       title: 'Mot de passe incorrect',
       message: 'Le mot de passe ne correspond pas à ce wallet ou à ce fichier keystore. Vérifiez-le, puis réessayez.',
+    };
+  }
+  if (/mot de passe doit contenir/.test(message)) {
+    return {
+      title: 'Mot de passe non conforme',
+      message: rawMessage,
+    };
+  }
+  if (/mots de passe ne correspondent pas/.test(message)) {
+    return {
+      title: 'Confirmation incorrecte',
+      message: 'Les deux mots de passe saisis ne sont pas identiques. Vérifiez-les puis réessayez.',
     };
   }
   if (/mnemonic|recovery phrase|seed phrase|invalid .*phrase|word count|checksum/.test(message)) {
@@ -1542,16 +2835,22 @@ function getFriendlyError(error) {
       message: 'Vérifiez l’orthographe des mots, leur ordre et le nombre de mots, puis saisissez à nouveau votre phrase.',
     };
   }
+  if (/phrase bip-39|phrase de récupération valide|phrase de récupération utilisable/.test(message)) {
+    return {
+      title: 'Phrase de récupération requise',
+      message: rawMessage,
+    };
+  }
   if (/keystore|encrypted json|json wallet|invalid json/.test(message)) {
     return {
       title: 'Fichier keystore illisible',
       message: 'Choisissez un fichier JSON de wallet chiffré valide. Si le fichier est correct, vérifiez aussi son mot de passe.',
     };
   }
-  if (/user rejected|user denied|action_rejected/.test(message) || code === '4001') {
+  if (/user rejected|user denied|action_rejected/.test(message)) {
     return {
       title: 'Action annulée',
-      message: 'La demande a été refusée dans MetaMask. Ouvrez l’extension et confirmez la demande si vous souhaitez continuer.',
+      message: 'L’action a été annulée avant son envoi. Vérifiez les détails puis réessayez si vous souhaitez continuer.',
     };
   }
   if (/network|rpc|fetch failed|timeout|timed out|connection/.test(message)) {
@@ -1583,7 +2882,7 @@ function getFriendlyError(error) {
   }
   return {
     title: 'Une erreur est survenue',
-    message: 'L’action n’a pas pu aboutir. Vérifiez les informations saisies et votre connexion, puis réessayez.',
+    message: rawMessage || 'L’action n’a pas pu aboutir. Vérifiez les informations saisies et votre connexion, puis réessayez.',
   };
 }
 
@@ -1686,15 +2985,159 @@ function AssetLogo({ asset, className = '' }) {
   return <span className={`asset-logo ${details.logoClass || ''} ${className}`} aria-hidden="true"><Icon /></span>;
 }
 
-function formatIndicativeUsd(value) {
-  const amount = Number(value);
-  return Number.isFinite(amount)
-    ? new Intl.NumberFormat('en-US', {
-      style: 'currency',
-      currency: 'USD',
-      maximumFractionDigits: 2,
-    }).format(amount)
-    : '—';
+function TradeSheet({
+  mode,
+  asset,
+  balance,
+  priceUsd,
+  amountUsd,
+  closing,
+  onAmountChange,
+  onClose,
+  onFund,
+}) {
+  const isSell = mode === 'sell';
+  const parsedAmountUsd = Number(amountUsd);
+  const parsedBalance = parseDisplayedBalance(balance);
+  const maxUsd = Number.isFinite(parsedBalance) && Number.isFinite(priceUsd)
+    ? parsedBalance * priceUsd
+    : 0;
+  const estimate = Number.isFinite(parsedAmountUsd) && parsedAmountUsd > 0
+    && Number.isFinite(priceUsd) && priceUsd > 0
+    ? parsedAmountUsd / priceUsd
+    : 0;
+
+  function appendDigit(digit) {
+    if (digit === 'backspace') {
+      onAmountChange(amountUsd.slice(0, -1));
+      return;
+    }
+    if (digit === '.' && amountUsd.includes('.')) return;
+    onAmountChange(`${amountUsd}${digit}`);
+  }
+
+  function setPercentage(percent) {
+    if (maxUsd <= 0) return;
+    onAmountChange((maxUsd * percent / 100).toFixed(2));
+  }
+
+  return (
+    <div className={`trade-overlay ${closing ? 'is-closing' : ''}`}>
+      <section className="trade-sheet" role="dialog" aria-modal="true" aria-labelledby="trade-sheet-title">
+        <div className="trade-sheet-handle" aria-hidden="true" />
+        <header className="trade-sheet-header">
+          <button type="button" onClick={onClose} aria-label="Fermer">×</button>
+          <div>
+            <strong id="trade-sheet-title">{asset.symbol}</strong>
+            <small>{Number.isFinite(priceUsd) ? formatDetailPrice(priceUsd) : 'Cours momentanément indisponible'}</small>
+          </div>
+          <button type="button" disabled title="Les réglages de transaction seront disponibles avec un fournisseur de swap." aria-label="Réglages de transaction">☷</button>
+        </header>
+
+        <div className="trade-amount-entry">
+          <label htmlFor="trade-amount-usd">{isSell ? 'Montant à vendre' : 'Montant à acheter'}</label>
+          <div className="trade-amount-display">
+            <span>$</span>
+            <input
+              id="trade-amount-usd"
+              type="text"
+              inputMode="decimal"
+              autoComplete="off"
+              placeholder="0"
+              value={amountUsd}
+              onChange={(event) => {
+                const nextValue = event.target.value.replace(',', '.');
+                if (/^\d*(?:\.\d{0,2})?$/.test(nextValue)) onAmountChange(nextValue);
+              }}
+            />
+          </div>
+          <small>≈ {Number.isFinite(estimate) ? estimate.toLocaleString('fr-FR', { maximumFractionDigits: 8 }) : '0'} {asset.symbol}</small>
+        </div>
+
+        {isSell && <div className="trade-receive-row">
+          <span>Recevoir</span>
+          <span className="trade-receive-asset">
+            <strong>USDT</strong>
+            <small>{getWalletAssetNetworkName(asset.walletAsset)}</small>
+          </span>
+          <span aria-hidden="true">›</span>
+        </div>}
+
+        <div className="trade-percentages" aria-label="Choisir le pourcentage du solde">
+          {[25, 50, 100].map((percent) => <button
+            type="button"
+            key={percent}
+            disabled={maxUsd <= 0}
+            onClick={() => setPercentage(percent)}
+          >{percent}%</button>)}
+        </div>
+
+        <div className="trade-keypad" aria-label="Pavé numérique">
+          {['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', 'backspace'].map((digit) => (
+            <button type="button" key={digit} onClick={() => appendDigit(digit)}>
+              {digit === 'backspace' ? '⌫' : digit}
+            </button>
+          ))}
+        </div>
+
+        {!Number.isFinite(priceUsd) && <p className="trade-notice" role="status">
+          Le cours en direct n’est pas encore disponible. Aucune estimation ne sera inventée.
+        </p>}
+        {isSell && <p className="trade-notice" role="status">
+          La vente nécessite un fournisseur de swap qui n’est pas encore connecté. Aucun ordre ne sera créé ici.
+        </p>}
+        {!isSell && <button
+          className="trade-submit trade-submit-buy"
+          type="button"
+          disabled={!Number.isFinite(priceUsd) || priceUsd <= 0 || !asset.walletAsset}
+          onClick={onFund}
+        >Approvisionner le portefeuille</button>}
+        {isSell && <button
+          className="trade-submit trade-submit-sell"
+          type="button"
+          disabled
+          title="La vente sera activée lorsqu’un fournisseur de swap sera connecté."
+        >Faire glisser pour vendre <span aria-hidden="true">›</span></button>}
+      </section>
+    </div>
+  );
+}
+
+function formatBalanceCurrency(valueUsd, currency, rates) {
+  const amount = Number(valueUsd);
+  const rate = rates[currency];
+  if (!Number.isFinite(amount) || !Number.isFinite(rate) || rate <= 0) return '—';
+  return new Intl.NumberFormat('fr-FR', {
+    style: 'currency',
+    currency,
+    maximumFractionDigits: 2,
+  }).format(amount * rate);
+}
+
+function WalletCurrencySelect({
+  value,
+  rates,
+  loading,
+  error,
+  ratesError,
+  onChange,
+  onRetry,
+}) {
+  return (
+    <label className="wallet-currency-control">
+      <span>Devise</span>
+      <select value={value} onChange={(event) => onChange(event.target.value)} aria-label="Devise d’affichage des soldes">
+        {DISPLAY_CURRENCIES.map(({ code }) => (
+          <option key={code} value={code} disabled={!Number.isFinite(rates[code])}>
+            {code}
+          </option>
+        ))}
+      </select>
+      {loading && <small role="status">Taux…</small>}
+      {error && <small role="status">{error}</small>}
+      {ratesError && !loading && <button type="button" onClick={onRetry}>Réessayer</button>}
+    </label>
+  );
 }
 
 function parseDisplayedBalance(value) {
@@ -1726,6 +3169,636 @@ function formatMarketPrice(value) {
     : '—';
 }
 
+function formatDetailPrice(value) {
+  return Number.isFinite(value)
+    ? `$${new Intl.NumberFormat('fr-FR', { maximumSignificantDigits: 7 }).format(value)}`
+    : '—';
+}
+
+function formatSupply(value, symbol) {
+  return Number.isFinite(value)
+    ? `${new Intl.NumberFormat('fr-FR', {
+      notation: 'compact',
+      maximumFractionDigits: 2,
+    }).format(value)} ${symbol}`
+    : '—';
+}
+
+function HomeAssetList({
+  title,
+  assets,
+  balances,
+  balanceErrors = {},
+  displayCurrency,
+  exchangeRates,
+  selectedAsset,
+  onOpenAsset,
+  onViewAll,
+}) {
+  return (
+    <section className={`trust-home-asset-list ${onViewAll ? '' : 'wallet-token-list-page'}`} aria-label={title}>
+      <div className="trust-home-section-heading">
+        <h2>{title}</h2>
+        {onViewAll && <button type="button" onClick={onViewAll}>Tout voir <FaChevronRight /></button>}
+      </div>
+      {assets.map((asset) => {
+        const balance = asset.walletAsset ? balances[asset.walletAsset] : '';
+        const balanceError = asset.walletAsset ? balanceErrors[asset.walletAsset] : '';
+        const parsedBalance = parseDisplayedBalance(balance);
+        const isWalletAsset = isSupportedWalletAsset(asset.walletAsset);
+        const usdValue = asset.walletAsset === 'CYD'
+          ? parsedBalance === 0
+            ? 0
+            : parsedBalance === null ? null : calculateIndicativeUsdValue(parsedBalance, CYD_REFERENCE_PRICE_USD)
+          : parsedBalance === 0
+            ? 0
+            : parsedBalance === null ? null : calculateIndicativeUsdValue(parsedBalance, asset.priceUsd);
+        const primaryBalance = isWalletAsset
+          ? balanceError
+            ? 'Erreur de lecture'
+            : !balance
+              ? 'Chargement…'
+              : usdValue === null ? '—' : formatBalanceCurrency(usdValue, displayCurrency, exchangeRates)
+          : '—';
+        const secondaryBalance = isWalletAsset
+          ? balanceError || `${balance || '…'} ${asset.walletAsset}`
+          : `Solde ${asset.symbol} non synchronisé`;
+        return <button
+          key={asset.id}
+          className={`trust-token-row home-market-token-row ${asset.walletAsset === selectedAsset ? 'is-selected' : ''}`}
+          type="button"
+          onClick={() => onOpenAsset(asset)}
+          aria-label={`Ouvrir la fiche ${asset.name}`}
+        >
+          {asset.image
+            ? <img className="trust-token-icon" src={asset.image} alt="" aria-hidden="true" loading="lazy" />
+            : asset.walletAsset
+              ? <AssetLogo asset={asset.walletAsset} className="trust-token-icon" />
+              : <span className="trust-token-icon trust-token-initials" aria-hidden="true">{asset.symbol.slice(0, 3)}</span>}
+          <span className="trust-token-name">
+            {asset.name}
+            <small>{asset.walletAsset
+              ? asset.walletAsset === 'CYD'
+                ? 'Ethereum Sepolia · jeton de test'
+                : asset.walletAsset === 'ETH'
+                  ? 'Ethereum Mainnet'
+                  : isSupportedWalletAsset(asset.walletAsset)
+                    ? getWalletAssetNetworkName(asset.walletAsset)
+                    : `Réseau ${asset.walletAsset} non connecté`
+              : `Solde ${asset.symbol} non synchronisé`}</small>
+          </span>
+          <span className="trust-token-balance">
+            {primaryBalance}
+            <small title={balanceError || undefined}>{secondaryBalance}</small>
+          </span>
+        </button>;
+      })}
+      <p className="trust-home-list-note">Seuls les réseaux déjà connectés peuvent confirmer les soldes. Aucun solde non synchronisé n’est remplacé par un zéro fictif.</p>
+    </section>
+  );
+}
+
+function NFTGalleryPage({ items, demoItems, loading, loadingMore, error, hasMore, onRetry, onLoadMore }) {
+  const [search, setSearch] = useState('');
+  const normalizedSearch = search.trim().toLocaleLowerCase('fr-FR');
+  const filteredItems = items.filter((item) => (
+    !normalizedSearch
+    || item.name.toLocaleLowerCase('fr-FR').includes(normalizedSearch)
+    || item.collectionName.toLocaleLowerCase('fr-FR').includes(normalizedSearch)
+    || item.networkName.toLocaleLowerCase('fr-FR').includes(normalizedSearch)
+  ));
+  const filteredDemoItems = demoItems.filter((item) => (
+    !normalizedSearch
+    || item.name.toLocaleLowerCase('fr-FR').includes(normalizedSearch)
+    || item.collectionName.toLocaleLowerCase('fr-FR').includes(normalizedSearch)
+  ));
+  const collections = new Map();
+  for (const item of filteredItems) {
+    const key = `${item.network}:${item.contractAddress.toLowerCase()}`;
+    if (!collections.has(key)) collections.set(key, []);
+    collections.get(key).push(item);
+  }
+
+  return (
+    <div className="wallet-view wallet-view-nfts">
+      <div className="nft-gallery-heading">
+        <p>NFT détenus vérifiés et œuvres fictives de démonstration, séparés clairement</p>
+        <span>{items.length} détenu{items.length === 1 ? '' : 's'}</span>
+      </div>
+      <label className="nft-search">
+        <FaSearch aria-hidden="true" />
+        <input
+          type="search"
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+          placeholder="Rechercher un NFT ou une collection"
+          aria-label="Rechercher un NFT ou une collection"
+        />
+      </label>
+      {error && <div className="nft-inline-error" role="status">
+        <span>{error}</span><button type="button" onClick={onRetry} disabled={loading}>Réessayer</button>
+      </div>}
+      {loading && items.length === 0
+        ? <p className="nft-gallery-empty" role="status">Recherche des NFT sur Ethereum Mainnet et Sepolia…</p>
+        : filteredItems.length === 0 && filteredDemoItems.length === 0
+          ? <p className="nft-gallery-empty">Aucun NFT ne correspond à cette recherche.</p>
+          : Array.from(collections.entries()).map(([key, collectionItems]) => <section className="nft-collection" key={key}>
+            <div className="nft-collection-heading">
+              <h2>{collectionItems[0].collectionName}</h2>
+              <span>{collectionItems.length} {collectionItems.length === 1 ? 'objet' : 'objets'} · {collectionItems[0].networkName}</span>
+            </div>
+            <div className="nft-gallery-grid">{collectionItems.map((item) => <NftCard key={item.id} item={item} />)}</div>
+          </section>)}
+      {filteredDemoItems.length > 0 && <section className="nft-collection nft-demo-collection">
+        <div className="nft-collection-heading">
+          <h2>Nocturne Studio · collection fictive</h2>
+          <span>Œuvres originales · non détenues sur la blockchain</span>
+        </div>
+        <div className="nft-gallery-grid">{filteredDemoItems.map((item) => <NftCard key={item.id} item={item} />)}</div>
+        <p className="nft-demo-disclaimer">Ces visuels servent uniquement à prévisualiser la galerie. Ils n’ont ni contrat, ni identifiant de token, et ne peuvent pas être envoyés ou reçus.</p>
+      </section>}
+      {hasMore && <button className="nft-load-more" type="button" onClick={onLoadMore} disabled={loadingMore}>
+        {loadingMore ? 'Chargement…' : 'Charger plus de NFT'}
+      </button>}
+      <p className="nft-network-disclaimer">Les NFT sont fournis par Blockscout à partir de l’adresse publique du portefeuille. Seuls Ethereum Mainnet et Sepolia sont actuellement indexés ici.</p>
+    </div>
+  );
+}
+
+function NftCard({ item, compact = false }) {
+  const imageUrl = item.isDemo
+    ? `${import.meta.env.BASE_URL}${item.imagePath}`
+    : item.imageUrl;
+  const content = <>
+      {imageUrl
+        ? <img className="nft-card-image" src={imageUrl} alt={item.name} loading="lazy" />
+        : <span className="nft-card-image nft-card-image-empty" aria-hidden="true"><FaImage /></span>}
+      <span className="nft-card-info">
+        <strong>{item.name}</strong>
+        <small>{item.collectionName}</small>
+        {item.isDemo
+          ? <span className="nft-demo-badge">Fictif · non transférable</span>
+          : !compact && <span>{item.networkName} · {item.tokenStandard}</span>}
+      </span>
+    </>;
+  return item.isDemo
+    ? <article className={`nft-card nft-card-demo ${compact ? 'is-compact' : ''}`} aria-label={`${item.name}, œuvre fictive non transférable`}>
+      {content}
+    </article>
+    : <a className={`nft-card ${compact ? 'is-compact' : ''}`} href={item.explorerUrl} target="_blank" rel="noreferrer">
+      {content}
+    </a>;
+}
+
+function AssetDetailPage({
+  asset,
+  onDetailsLoaded,
+  address,
+  balance,
+  balanceError,
+  testEthBalance,
+  showChart,
+  displayCurrency,
+  exchangeRates,
+  exchangeRatesLoading,
+  exchangeRatesError,
+  ratesError,
+  onCurrencyChange,
+  onRetryExchangeRates,
+  history,
+  historyTotal,
+  historyError,
+  historyLoading,
+  busy,
+  onBack,
+  onSend,
+  onReceive,
+  onLoadMoreHistory,
+}) {
+  const [details, setDetails] = useState(null);
+  const [detailsLoading, setDetailsLoading] = useState(false);
+  const [detailsError, setDetailsError] = useState('');
+  const [range, setRange] = useState('1D');
+  const [historyPoints, setHistoryPoints] = useState([]);
+  const [priceHistoryLoading, setPriceHistoryLoading] = useState(false);
+  const [priceHistoryError, setPriceHistoryError] = useState('');
+  const ranges = [
+    { label: '1H' },
+    { label: '4H' },
+    { label: '1D' },
+    { label: '1W' },
+    { label: '1M' },
+    { label: '1Y' },
+  ];
+
+  useEffect(() => {
+    let cancelled = false;
+    setDetails(null);
+    setDetailsError('');
+    setDetailsLoading(Boolean(asset && !asset.isDemonstration && asset.group !== 'stocks'));
+    if (!asset || asset.isDemonstration || asset.group === 'stocks') {
+      setDetailsLoading(false);
+      return () => { cancelled = true; };
+    }
+
+    fetchCryptoAssetDetails(asset.id, fetch, MARKET_DATA_WORKER_ENDPOINT)
+      .then((result) => {
+        if (cancelled) return;
+        setDetails(result);
+        onDetailsLoaded({
+          id: result.id,
+          priceUsd: result.currentPriceUsd,
+        });
+      })
+      .catch((fetchError) => {
+        if (!cancelled) setDetailsError(fetchError.message || 'Les détails de cet actif sont indisponibles.');
+      })
+      .finally(() => { if (!cancelled) setDetailsLoading(false); });
+    return () => { cancelled = true; };
+  }, [asset?.id, asset?.isDemonstration, asset?.group]);
+
+  useEffect(() => {
+    let cancelled = false;
+    const selectedRange = ranges.find((item) => item.label === range);
+    setHistoryPoints([]);
+    setPriceHistoryError('');
+    if (!showChart || !asset || asset.isDemonstration || asset.group === 'stocks' || !selectedRange) {
+      setPriceHistoryLoading(false);
+      return () => { cancelled = true; };
+    }
+
+    setPriceHistoryLoading(true);
+    fetchCryptoPriceHistory(asset.id, selectedRange.label, fetch, MARKET_DATA_WORKER_ENDPOINT)
+      .then((points) => { if (!cancelled) setHistoryPoints(points); })
+      .catch((fetchError) => {
+        if (!cancelled) setPriceHistoryError(fetchError.message || 'L’historique de prix est indisponible.');
+      })
+      .finally(() => { if (!cancelled) setPriceHistoryLoading(false); });
+    return () => { cancelled = true; };
+  }, [asset?.id, asset?.isDemonstration, asset?.group, range, showChart]);
+
+  if (!asset) {
+    return <section className="asset-detail-page"><p role="status">Cette fiche d’actif n’est pas disponible.</p><button className="asset-detail-secondary-button" type="button" onClick={onBack}>Retour</button></section>;
+  }
+
+  const isWalletAsset = isSupportedWalletAsset(asset.walletAsset);
+  const detailPrice = Number.isFinite(details?.currentPriceUsd)
+    ? details.currentPriceUsd
+    : asset.priceUsd;
+  const parsedBalance = parseDisplayedBalance(balance);
+  const walletUsdValue = asset.walletAsset === 'CYD'
+    ? parsedBalance === 0
+      ? 0
+      : calculateIndicativeUsdValue(parsedBalance, CYD_REFERENCE_PRICE_USD)
+    : isEthereumMainnetWalletAsset(asset.walletAsset)
+      || isAvalancheWalletAsset(asset.walletAsset)
+      || isUtxoWalletAsset(asset.walletAsset)
+      || isSolanaWalletAsset(asset.walletAsset)
+      ? parsedBalance === 0 ? 0 : calculateIndicativeUsdValue(parsedBalance, detailPrice)
+      : null;
+  const holdingValue = !isWalletAsset
+    ? 'Solde non synchronisé'
+    : balanceError
+      ? 'Solde indisponible'
+      : parsedBalance === null
+        ? 'Chargement…'
+        : walletUsdValue === null
+          ? 'Valeur monétaire indisponible'
+          : formatBalanceCurrency(walletUsdValue, displayCurrency, exchangeRates);
+  const tokenBalanceLabel = isWalletAsset
+    ? `${balance || '…'} ${asset.symbol}`
+    : `Solde ${asset.symbol} non synchronisé`;
+  const chartValues = historyPoints.map(({ priceUsd }) => priceUsd);
+  const minPrice = chartValues.length ? Math.min(...chartValues) : 0;
+  const maxPrice = chartValues.length ? Math.max(...chartValues) : 0;
+  const priceRange = maxPrice - minPrice || 1;
+  const chartPoints = chartValues.map((value, index) => (
+    `${(10 + (index / Math.max(chartValues.length - 1, 1)) * 340).toFixed(2)},${(226 - ((value - minPrice) / priceRange) * 195).toFixed(2)}`
+  ));
+  const chartPath = chartPoints.length > 1 ? `M ${chartPoints.join(' L ')}` : '';
+  const marketData = details || asset;
+  const contractAddress = asset.walletAsset === 'CYD'
+    ? CHAIN.tokenAddress || ''
+    : isEthereumMainnetWalletAsset(asset.walletAsset) && asset.walletAsset !== 'ETH'
+      ? getEthereumErc20Asset(asset.walletAsset).contractAddress
+      : '';
+  const marketMetrics = [
+    ['Volume 24 h', marketData.volume24hUsd],
+    ['Liquidité', marketData.liquidityUsd],
+    ['Capitalisation', marketData.marketCapUsd],
+    ['Supply en circulation', formatSupply(marketData.circulatingSupply, asset.symbol)],
+    ['Adresse du contrat', contractAddress || (['ETH', 'AVAX'].includes(asset.walletAsset) || isUtxoWalletAsset(asset.walletAsset) || isSolanaWalletAsset(asset.walletAsset) ? 'Actif natif · sans contrat' : '—')],
+    ['VED', marketData.fullyDilutedValuationUsd],
+    ['Supply totale', formatSupply(marketData.totalSupply, asset.symbol)],
+    ['Détenteurs', marketData.holderCount],
+  ];
+  const officialLinks = [
+    ['Site officiel', details?.websiteUrl],
+    ['X', details?.xUrl],
+    ['Reddit', details?.redditUrl],
+    ['GitHub', details?.githubUrl],
+    ['Livre blanc', details?.whitepaperUrl],
+  ].filter(([, url]) => Boolean(url));
+
+  return (
+    <div className="asset-detail-page">
+      <section className="asset-detail-overview">
+        <div className="asset-detail-identity">
+          {asset.image
+            ? <img src={asset.image} alt="" aria-hidden="true" />
+            : asset.walletAsset
+              ? <AssetLogo asset={asset.walletAsset} />
+              : <span className="asset-detail-initials">{asset.symbol.slice(0, 3)}</span>}
+          <div><h2>{asset.name}</h2><p>{asset.symbol}{asset.walletAsset ? ` · ${getWalletAssetNetworkName(asset.walletAsset)}` : ''}</p></div>
+        </div>
+        <WalletCurrencySelect
+          value={displayCurrency}
+          rates={exchangeRates}
+          loading={exchangeRatesLoading}
+          error={exchangeRatesError}
+          ratesError={ratesError}
+          onChange={onCurrencyChange}
+          onRetry={onRetryExchangeRates}
+        />
+        <strong className="asset-detail-price">{holdingValue}</strong>
+        <p className="asset-detail-change">{tokenBalanceLabel}</p>
+        {balanceError && <p className="asset-detail-status is-error" role="status">{balanceError}</p>}
+        <p className="asset-detail-unit-price">
+          {asset.walletAsset === 'CYD'
+            ? `Référence : ${formatBalanceCurrency(CYD_REFERENCE_PRICE_USD, displayCurrency, exchangeRates)} par CYD`
+            : Number.isFinite(detailPrice)
+              ? `Cours unitaire : ${formatDetailPrice(detailPrice)}`
+              : 'Cours unitaire indisponible'}
+        </p>
+      </section>
+
+      {showChart && <section className="asset-detail-chart-section" aria-label={`Graphique du cours ${asset.symbol}`}>
+        <div className="asset-detail-range-picker" aria-label="Période du graphique">
+          {ranges.map((item) => <button
+            key={item.label}
+            className={range === item.label ? 'active' : ''}
+            type="button"
+            disabled={asset.isDemonstration}
+            title={asset.isDemonstration ? 'CYD ne possède pas de cours de marché vérifié' : undefined}
+            onClick={() => setRange(item.label)}
+          >{item.label}</button>)}
+        </div>
+        {priceHistoryLoading && <p className="asset-detail-status" role="status">Chargement de l’historique du cours…</p>}
+        {priceHistoryError && <p className="asset-detail-status is-error" role="status">{priceHistoryError}</p>}
+        {chartPath
+          ? <svg className="asset-detail-chart" viewBox="0 0 360 245" role="img" aria-label={`Cours ${asset.symbol}, période ${range}`}>
+            <defs><linearGradient id="asset-detail-chart-fill" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor="#a58aff" stopOpacity=".3" /><stop offset="100%" stopColor="#a58aff" stopOpacity="0" /></linearGradient></defs>
+            <path d={`${chartPath} L 350,235 L 10,235 Z`} fill="url(#asset-detail-chart-fill)" />
+            <path d={chartPath} fill="none" stroke="#9c87ff" strokeWidth="2.5" vectorEffect="non-scaling-stroke" />
+          </svg>
+          : <div className="asset-detail-chart-empty">
+            {asset.isDemonstration
+              ? 'Graphique indisponible : CYD ne possède pas de cours de marché vérifié.'
+              : asset.group === 'stocks'
+                ? 'Graphique historique non configuré pour les actions.'
+              : priceHistoryLoading ? 'Chargement du graphique…' : 'Graphique indisponible pour cette période.'}
+          </div>}
+        <div className="asset-detail-chart-labels"><span>{range}</span><span>{formatDetailPrice(chartValues[chartValues.length - 1])}</span></div>
+        <small className="asset-detail-source">{asset.group === 'stocks' ? 'Cours indicatif via Worker boursier' : 'Kraken · bougies historiques USD'}</small>
+      </section>}
+
+      <section className="asset-detail-actions" aria-label="Actions sur l’actif">
+        <button type="button" onClick={onSend} disabled={!isWalletAsset || busy}><span><FaArrowUp /></span>Envoyer</button>
+        <button type="button" onClick={onReceive} disabled={!isWalletAsset || busy}><span><FaArrowDown /></span>Recevoir</button>
+        <button type="button" disabled title="Le swap sera activé après intégration et vérification d’un fournisseur.">
+          <span><FaExchangeAlt /></span>Swapper
+        </button>
+        <button type="button" disabled title="Aucun fournisseur d’achat n’est encore connecté.">
+          <span><FaPlus /></span>Acheter
+        </button>
+      </section>
+      <p className="asset-detail-actions-note">BTC, DOGE et SOL nécessitent une phrase BIP-39 valide dans le wallet local pour dériver leurs adresses; les transactions sont signées localement. La valeur de référence CYD n’est pas incluse dans le total du portefeuille.</p>
+      {asset.walletAsset === 'CYD' && <p className="asset-detail-test-balance"><AssetLogo asset="ETH" /> ETH de test pour les frais Sepolia <strong>{testEthBalance || '—'} ETH</strong></p>}
+
+      <section className="asset-detail-section">
+        <div className="asset-detail-section-heading"><h3>À propos de {asset.name}</h3>{detailsLoading && <span role="status">Chargement…</span>}</div>
+        {asset.isDemonstration
+          ? <p>CYD est un jeton de test utilisé sur Ethereum Sepolia. Son solde et l’ETH de test pour les frais sont affichés, mais aucune valeur de marché n’est attribuée.</p>
+          : details?.description
+            ? <p>{details.description}</p>
+            : <p>{detailsLoading ? 'Chargement de la description…' : 'Aucune description vérifiable n’est disponible pour cet actif.'}</p>}
+        {detailsError && <p className="asset-detail-status is-error" role="status">Détails complémentaires indisponibles : {detailsError}</p>}
+      </section>
+
+      <section className="asset-detail-section">
+        <div className="asset-detail-section-heading"><h3>Détails du token</h3><span>{asset.group === 'stocks' ? 'Action' : 'Crypto'}</span></div>
+        <dl className="asset-detail-metrics">
+          {marketMetrics.map(([label, value]) => {
+            const displayValue = typeof value === 'string'
+              ? value
+              : Number.isFinite(value) ? formatCompactUsd(value) : '—';
+            return <div key={label}><dt>{label}</dt><dd title={label === 'Adresse du contrat' ? displayValue : undefined}>{displayValue}</dd></div>;
+          })}
+          <div><dt>Sécurité</dt><dd>Non évaluée</dd></div>
+        </dl>
+        <p className="asset-detail-disclaimer">Liquidité, détenteurs et sécurité ne sont pas fournis par la source de marché ; aucune évaluation de contrat n’est réalisée ici.</p>
+      </section>
+
+      <section className="asset-detail-section">
+        <div className="asset-detail-section-heading"><h3>Historique {asset.symbol}</h3></div>
+        {asset.walletAsset === 'CYD'
+          ? <AssetTransferHistory
+            address={address}
+            history={history}
+            historyTotal={historyTotal}
+            historyError={historyError}
+            historyLoading={historyLoading}
+            onLoadMore={onLoadMoreHistory}
+          />
+          : asset.walletAsset === 'ETH'
+            ? <WalletAssetActivity asset={asset} address={address} kind="native" network="ethereum" />
+            : isAvalancheWalletAsset(asset.walletAsset)
+              ? <div className="asset-detail-history-note">
+                <p>L’historique natif AVAX est disponible sur l’explorateur Avalanche.</p>
+                <a href={`${AVALANCHE_C_CHAIN.explorerUrl}/address/${address}`} target="_blank" rel="noreferrer">
+                  Voir l’activité AVAX sur Snowtrace <FaExternalLinkAlt />
+                </a>
+              </div>
+                : isUtxoWalletAsset(asset.walletAsset)
+                  ? <div className="asset-detail-history-note">
+                    <p>L’historique {asset.walletAsset} est disponible sur l’explorateur de son réseau.</p>
+                    <a href={getWalletAssetAddressExplorerUrl(asset.walletAsset, address)} target="_blank" rel="noreferrer">
+                      Voir l’activité sur {isBitcoinWalletAsset(asset.walletAsset) ? 'mempool.space' : isSolanaWalletAsset(asset.walletAsset) ? 'Solscan' : 'Blockchair'} <FaExternalLinkAlt />
+                    </a>
+                  </div>
+              : isEthereumMainnetWalletAsset(asset.walletAsset)
+              ? <WalletAssetActivity
+                asset={asset}
+                address={address}
+                kind="token"
+                network="ethereum"
+                contractAddress={getEthereumErc20Asset(asset.walletAsset).contractAddress}
+              />
+              : asset.group === 'tokens' && details?.contractAddress
+                ? <WalletAssetActivity
+                  asset={asset}
+                  address={address}
+                  kind="token"
+                  network="ethereum"
+                  contractAddress={details.contractAddress}
+                />
+                : asset.group === 'tokens' && detailsLoading
+                ? <p className="asset-detail-history-note" role="status">Chargement de l’adresse du contrat pour rechercher les transferts…</p>
+                : asset.group === 'tokens'
+                  ? <p className="asset-detail-history-note">Aucun contrat Ethereum vérifiable n’est disponible pour rechercher les transferts de ce token.</p>
+            : <p className="asset-detail-history-note">Aucun historique de portefeuille : cet actif n’est pas connecté.</p>}
+      </section>
+
+      <section className="asset-detail-section asset-detail-links-section">
+        <div className="asset-detail-section-heading"><h3>Liens</h3></div>
+        <div className="asset-detail-links">
+          {officialLinks.map(([label, url]) => <a key={label} href={url} target="_blank" rel="noreferrer">{label}<FaExternalLinkAlt /></a>)}
+          <a href={`https://x.com/search?q=${encodeURIComponent(asset.name)}`} target="_blank" rel="noreferrer">Rechercher sur X <FaExternalLinkAlt /></a>
+          {officialLinks.length === 0 && <span>Aucun lien officiel n’a été fourni par la source.</span>}
+        </div>
+      </section>
+
+    </div>
+  );
+}
+
+function WalletAssetActivity({ asset, address, kind, network, contractAddress = '' }) {
+  const [items, setItems] = useState([]);
+  const [nextPageParams, setNextPageParams] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [error, setError] = useState('');
+  const [retry, setRetry] = useState(0);
+
+  useEffect(() => {
+    let cancelled = false;
+    setItems([]);
+    setNextPageParams(null);
+    setError('');
+    setLoading(true);
+    const request = kind === 'native'
+      ? fetchWalletNativeActivity(address, network)
+      : fetchWalletTokenActivity(address, network, contractAddress);
+    request
+      .then((result) => {
+        if (cancelled) return;
+        setItems(result.items);
+        setNextPageParams(result.nextPageParams);
+      })
+      .catch((activityError) => {
+        if (!cancelled) setError(activityError.message || 'Impossible de charger cet historique.');
+      })
+      .finally(() => { if (!cancelled) setLoading(false); });
+    return () => { cancelled = true; };
+  }, [asset.id, address, kind, network, contractAddress, retry]);
+
+  async function loadMore() {
+    if (!nextPageParams || loadingMore) return;
+    setLoadingMore(true);
+    try {
+      const result = kind === 'native'
+        ? await fetchWalletNativeActivity(address, network, nextPageParams)
+        : await fetchWalletTokenActivity(address, network, contractAddress, nextPageParams);
+      setItems((current) => mergeActivityItems(current, result.items));
+      setNextPageParams(result.nextPageParams);
+      setError('');
+    } catch (activityError) {
+      setError(activityError.message || 'Impossible de charger les activités suivantes.');
+    } finally {
+      setLoadingMore(false);
+    }
+  }
+
+  return (
+    <div className="asset-detail-activity">
+      {error && <div className="asset-detail-history-error" role="status">
+        <span>{error}</span><button type="button" onClick={() => setRetry((count) => count + 1)} disabled={loading}>Réessayer</button>
+      </div>}
+      {loading && items.length === 0
+        ? <p className="asset-detail-history-note" role="status">Chargement de l’historique sur {network === 'ethereum' ? 'Ethereum Mainnet' : 'Sepolia'}…</p>
+        : items.length === 0
+        ? <p className="asset-detail-history-note">{error ? 'Historique indisponible pour le moment.' : `Aucune activité indexée pour ${asset.symbol} sur cette adresse.`}</p>
+          : <div className="asset-detail-transfer-list">
+            {items.map((item) => {
+              const outgoing = item.from.toLowerCase() === address.toLowerCase();
+              const amount = formatRawTokenAmount(item.value, item.decimals);
+              const label = item.status === 'error'
+                ? 'Échec'
+                : item.value === '0' && kind === 'native'
+                  ? 'Interaction'
+                  : outgoing ? 'Envoyé' : 'Reçu';
+              return <a key={item.id} href={item.explorerUrl} target="_blank" rel="noreferrer">
+                <span className={`asset-transfer-direction ${outgoing ? 'sent' : 'received'}`}>{outgoing ? <FaArrowUp /> : <FaArrowDown />}</span>
+                <span><strong>{label}</strong><small>{new Date(item.timestamp).toLocaleString('fr-FR')}</small><small>{shorten(outgoing ? item.to : item.from, 6, 4)}</small></span>
+                <strong>{item.value === '0' && kind === 'native' ? '—' : `${outgoing ? '−' : '+'}${amount} ${item.symbol}`}</strong>
+                <FaExternalLinkAlt />
+              </a>;
+            })}
+          </div>}
+      {nextPageParams && <button className="asset-detail-history-more" type="button" onClick={loadMore} disabled={loadingMore}>
+        {loadingMore ? 'Chargement…' : 'Charger les activités précédentes'}
+      </button>}
+      <small className="asset-detail-activity-source">Historique fourni par Blockscout · {network === 'ethereum' ? 'Ethereum Mainnet' : 'Sepolia'}</small>
+    </div>
+  );
+}
+
+function formatRawTokenAmount(value, decimals) {
+  if (typeof value !== 'string' || !/^\d+$/.test(value)
+    || !Number.isInteger(decimals) || decimals < 0 || decimals > 36) return '—';
+  const units = BigInt(value);
+  const scale = 10n ** BigInt(decimals);
+  const whole = (units / scale).toLocaleString('fr-FR');
+  if (decimals === 0) return whole;
+  const fraction = (units % scale).toString().padStart(decimals, '0').slice(0, 6).replace(/0+$/, '');
+  return fraction ? `${whole},${fraction}` : whole;
+}
+
+function mergeActivityItems(existing, incoming) {
+  const byId = new Map(existing.map((item) => [item.id, item]));
+  for (const item of incoming) byId.set(item.id, item);
+  return Array.from(byId.values());
+}
+
+function AssetTransferHistory({
+  address,
+  history,
+  historyTotal,
+  historyError,
+  historyLoading,
+  onLoadMore,
+}) {
+  const [expanded, setExpanded] = useState(false);
+  const visibleHistory = expanded ? history : history.slice(0, 4);
+  return (
+    <div className="asset-detail-activity">
+      {historyError && <p className="asset-detail-history-error" role="status">{historyError}</p>}
+      {historyLoading && history.length === 0
+        ? <p className="asset-detail-history-note" role="status">Chargement des transferts CYD…</p>
+        : history.length === 0
+          ? <p className="asset-detail-history-note">{historyError ? 'Historique indisponible pour le moment.' : 'Aucun transfert CYD trouvé pour cette adresse.'}</p>
+          : <div className="asset-detail-transfer-list">
+            {visibleHistory.map((item) => {
+              const outgoing = item.from.toLowerCase() === address.toLowerCase();
+              return <a key={`${item.hash}-${item.logIndex}`} href={`${CHAIN.explorerUrl}?search=${item.hash}`} target="_blank" rel="noreferrer">
+                <span className={`asset-transfer-direction ${outgoing ? 'sent' : 'received'}`}>{outgoing ? <FaArrowUp /> : <FaArrowDown />}</span>
+                <span><strong>{outgoing ? 'Envoyé' : 'Reçu'}</strong><small>{new Date(item.timestamp * 1000).toLocaleString('fr-FR')}</small></span>
+                <strong>{outgoing ? '−' : '+'}{formatCydUnits(BigInt(item.tokenTransfers[0].value), 4)} CYD</strong>
+                <FaExternalLinkAlt />
+              </a>;
+            })}
+          </div>}
+      {history.length > 4 && <button className="asset-detail-history-more" type="button" onClick={() => setExpanded((value) => !value)}>
+        {expanded ? 'Réduire l’historique' : `Afficher les ${history.length} activités chargées`}
+      </button>}
+      {history.length < historyTotal && <button className="asset-detail-history-more" type="button" onClick={onLoadMore} disabled={historyLoading}>
+        {historyLoading ? 'Chargement…' : 'Charger les activités précédentes'}
+      </button>}
+      <small className="asset-detail-activity-source">Historique CYD · Ethereum Sepolia</small>
+    </div>
+  );
+}
+
 function MarketExplorer({
   quotes,
   stockQuotes,
@@ -1735,7 +3808,7 @@ function MarketExplorer({
   stockError,
   onRetry,
   onRetryStocks,
-  onSelectAsset,
+  onOpenAsset,
   selectedAsset = '',
   compact = false,
 }) {
@@ -1776,21 +3849,19 @@ function MarketExplorer({
       group: 'tokens',
       walletAsset: 'CYD',
       image: `${import.meta.env.BASE_URL}claydecoin-logo.png`,
-      priceUsd: CYD_DEMO_PRICE_USD,
+      priceUsd: null,
+      referencePriceUsd: CYD_REFERENCE_PRICE_USD,
       change24h: null,
-      sparkline: [760, 805, 790, 865, 840, 930, 910, 975, 1000],
-      marketStatus: 'Volume démo : 1,000,000 CYD',
+      sparkline: [],
+      marketStatus: 'Testnet · cours non vérifié',
       isDemonstration: true,
     },
     ...quotes.filter(({ group }) => group === 'tokens'),
   ];
 
   function chooseItem(item) {
-    if (item.walletAsset) {
-      if (item.walletAsset !== selectedAsset) onSelectAsset(item.walletAsset);
-      return;
-    }
-    setFocusedAsset(item);
+    if (item.group === 'stocks') setFocusedAsset(item);
+    else onOpenAsset(item);
   }
 
   function toggleExpanded(section) {
@@ -1802,7 +3873,7 @@ function MarketExplorer({
       <header className="market-heading">
         <div>
           <p className="market-kicker">{compact ? 'DÉCOUVRIR' : 'VOTRE PORTEFEUILLE'}</p>
-          <h2>{compact ? 'Autres actifs' : 'Markets'}</h2>
+          <h2>{compact ? 'Autres actifs' : 'Market'}</h2>
         </div>
         <span className="market-currency"><FaChartLine /> USD</span>
       </header>
@@ -1856,21 +3927,7 @@ function MarketExplorer({
             loading={loading}
             compact={compact}
           />
-          <section className="market-category">
-            <div className="market-category-heading"><h3>NFT</h3></div>
-            <div className="nft-example-grid">
-              {NFT_EXAMPLES.map((nft) => <article className="nft-example-card" key={nft.name}>
-                <div className={`nft-example-art art-${nft.art}`} aria-hidden="true"><span>◇</span></div>
-                <div className="nft-example-info">
-                  <strong>{nft.name}</strong>
-                  <small>{nft.collection}</small>
-                  <span>Exemple · non accessible</span>
-                </div>
-              </article>)}
-            </div>
-            <p className="market-category-note nft-example-note">Visuels de démonstration uniquement : ces NFT ne sont pas connectés à un contrat et ne peuvent pas être achetés ou transférés.</p>
-          </section>
-          <p className="market-disclaimer">Cours crypto fournis par CoinGecko, actualisés environ chaque minute. Ils ne représentent pas le solde de votre portefeuille. Pour CYD, 1 000 $ et 1 000 000 CYD sont des valeurs illustratives, pas un cours de marché.</p>
+          <p className="market-disclaimer">Cours indicatifs Kraken en USD, actualisés environ chaque minute. Les mini-graphiques montrent le dernier cours par rapport à l’ouverture UTC; ils ne représentent pas le solde du portefeuille. CYD est un jeton de test Sepolia sans cours de marché vérifié.</p>
         </>
         : <>
           {stockError && <div className="market-status is-stale" role="status">
@@ -1942,6 +3999,7 @@ function MarketSection({
 
 function MarketAssetRow({ asset, selected, direction, onClick }) {
   const hasQuote = Number.isFinite(asset.priceUsd);
+  const hasReferencePrice = Number.isFinite(asset.referencePriceUsd);
   const subtitle = asset.marketStatus
     || (Number.isFinite(asset.volume24hUsd) ? `Vol. ${formatCompactUsd(asset.volume24hUsd)}` : asset.name);
   return (
@@ -1955,14 +4013,18 @@ function MarketAssetRow({ asset, selected, direction, onClick }) {
       </span>
       {hasQuote
         ? <MarketSparkline asset={asset} />
+        : hasReferencePrice
+          ? <span className="market-no-quote">Valeur indicative · non vérifiée</span>
         : <span className="market-no-quote">{asset.marketStatus || 'Cours indisponible'}</span>}
       <span className="market-asset-value">
-        <strong>{hasQuote ? formatMarketPrice(asset.priceUsd) : '—'}</strong>
+        <strong>{hasQuote || hasReferencePrice
+          ? formatMarketPrice(hasQuote ? asset.priceUsd : asset.referencePriceUsd)
+          : '—'}</strong>
         <small className={asset.change24h === null || asset.change24h === undefined
           ? ''
           : asset.change24h >= 0 ? 'is-positive' : 'is-negative'}>
           {asset.change24h === null || asset.change24h === undefined
-            ? asset.walletAsset === 'CYD' ? 'Testnet' : hasQuote ? '—' : 'Cours indisponible'
+            ? hasReferencePrice ? 'Référence fixe' : asset.walletAsset === 'CYD' ? 'Testnet' : hasQuote ? '—' : 'Cours indisponible'
             : `${asset.change24h > 0 ? '+' : ''}${asset.change24h.toFixed(2)}%`}
         </small>
       </span>
@@ -1986,7 +4048,7 @@ function MarketSparkline({ asset }) {
     ? '#a58aff'
     : asset.change24h >= 0 ? '#44c78a' : '#fa6878';
   return (
-    <svg className="market-sparkline" viewBox="0 0 100 36" role="img" aria-label={asset.isDemonstration ? `Graphique illustratif pour ${asset.name}` : `Tendance sur sept jours pour ${asset.name}`}>
+    <svg className="market-sparkline" viewBox="0 0 100 36" role="img" aria-label={asset.isDemonstration ? `Graphique illustratif pour ${asset.name}` : asset.sparklinePeriod === '24h' ? `Évolution depuis l’ouverture UTC pour ${asset.name}` : `Tendance sur sept jours pour ${asset.name}`}>
       <path d={`${line} L 100,36 L 0,36 Z`} fill={color} opacity=".1" />
       <path d={line} fill="none" stroke={color} strokeWidth="2" vectorEffect="non-scaling-stroke" />
       <circle cx={points[points.length - 1].split(',')[0]} cy={points[points.length - 1].split(',')[1]} r="2.4" fill={color} />
@@ -2011,7 +4073,9 @@ function MarketAssetDialog({ asset, onClose }) {
                 ? 'Valeur de démonstration ; aucune cotation réelle.'
                 : asset.group === 'stocks'
                   ? `Variation depuis la clôture précédente : ${asset.change24h === null ? 'indisponible' : `${asset.change24h > 0 ? '+' : ''}${asset.change24h.toFixed(2)}%`}`
-                  : asset.change24h === null ? 'Variation 24 h indisponible' : `${asset.change24h > 0 ? '+' : ''}${asset.change24h.toFixed(2)}% sur 24 h`}
+                  : asset.change24h === null
+                    ? 'Variation 24 h indisponible'
+                    : `${asset.change24h > 0 ? '+' : ''}${asset.change24h.toFixed(2)}% ${asset.changePeriod === 'UTC' ? 'depuis l’ouverture UTC' : 'sur 24 h'}`}
             </p></>
           : <p>Aucune donnée de cours n’est disponible pour cet actif.</p>}
         <p className="market-detail-warning">
@@ -2025,9 +4089,30 @@ function MarketAssetDialog({ asset, onClose }) {
   );
 }
 
+function WalletNameField({ value, onChange }) {
+  return (
+    <>
+      <label htmlFor="wallet-display-name">Nom pour identifier ce portefeuille</label>
+      <input
+        id="wallet-display-name"
+        type="text"
+        autoComplete="nickname"
+        maxLength={32}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        placeholder="Ex. Mon portefeuille"
+        required
+      />
+      <small>Ce nom apparaîtra dans le volet latéral. Il est enregistré uniquement sur cet appareil.</small>
+    </>
+  );
+}
+
 function WalletAccess({
   mode,
   setMode,
+  walletName,
+  setWalletName,
   password,
   setPassword,
   passwordConfirmation,
@@ -2037,16 +4122,16 @@ function WalletAccess({
   keystoreFile,
   onFileChange,
   onSubmit,
-  onConnectMetaMask,
   busy,
   savedWalletAddresses,
+  savedWalletNames,
   selectedWalletAddress,
   setSelectedWalletAddress,
+  onOpenSavedWallet,
   onCancel,
 }) {
   const wordCount = recoveryInput.trim() ? recoveryInput.trim().split(/\s+/).length : 0;
   const validWordCount = isValidRecoveryPhraseWordCount(wordCount);
-  const passwordStrong = isStrongWalletPassword(password);
   const goBack = () => setMode(mode === 'keystore' ? 'phrase' : 'welcome');
 
   if (mode === 'welcome') {
@@ -2058,7 +4143,7 @@ function WalletAccess({
           <span className="brand-mark welcome-brand-mark">C</span>
         </div>
         <h1 id="welcome-title">Bienvenue</h1>
-        <p className="welcome-description">Connectez votre wallet pour accéder à l’application en toute sécurité</p>
+        <p className="welcome-description">Créez ou ouvrez votre portefeuille autonome en toute sécurité</p>
         <div className="welcome-actions">
           <button className="welcome-action welcome-create" onClick={() => setMode('create')}>
             <span className="welcome-action-icon"><FaWallet /></span>
@@ -2072,7 +4157,7 @@ function WalletAccess({
           </button>
         </div>
         {savedWalletAddresses.length > 0 && (
-          <button className="welcome-saved-link" onClick={() => setMode('unlock')}>
+          <button className="welcome-saved-link" onClick={onOpenSavedWallet}>
             Ouvrir un wallet déjà enregistré
           </button>
         )}
@@ -2088,13 +4173,14 @@ function WalletAccess({
         <p className="access-kicker">NOUVEAU PORTEFEUILLE</p>
         <h1 id="access-title">Créer un wallet</h1>
         <p className="access-description">Choisissez un mot de passe pour chiffrer le portefeuille sur cet appareil.</p>
-        <form className="access-form" onSubmit={onSubmit}>
+        <form className="access-form" onSubmit={onSubmit} noValidate>
+          <WalletNameField value={walletName} onChange={setWalletName} />
           <label htmlFor="wallet-password">Mot de passe</label>
-          <input id="wallet-password" type="password" autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} minLength={8} required />
+          <input id="wallet-password" type="password" autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} required />
           <label htmlFor="wallet-password-confirm">Confirmer le mot de passe</label>
-          <input id="wallet-password-confirm" type="password" autoComplete="new-password" value={passwordConfirmation} onChange={(event) => setPasswordConfirmation(event.target.value)} minLength={8} required />
+          <input id="wallet-password-confirm" type="password" autoComplete="new-password" value={passwordConfirmation} onChange={(event) => setPasswordConfirmation(event.target.value)} required />
           <small>8 caractères minimum, avec une majuscule, une minuscule, un chiffre et un symbole. Aucun espace. La phrase secrète apparaîtra une seule fois après la création.</small>
-          <button className="access-primary" disabled={busy || !passwordStrong || password !== passwordConfirmation} type="submit">{busy ? 'Création…' : 'Créer mon wallet'}</button>
+          <button className="access-primary" disabled={busy} type="submit">{busy ? 'Création…' : 'Créer mon wallet'}</button>
         </form>
       </>}
 
@@ -2102,21 +4188,18 @@ function WalletAccess({
         <p className="access-kicker">ACCÈS AU PORTEFEUILLE</p>
         <h1 id="access-title">Importer un wallet</h1>
         <p className="access-description">Saisissez votre phrase de récupération (12, 15, 18, 21 ou 24 mots). Elle est traitée localement dans votre navigateur.</p>
-        <form className="access-form" onSubmit={onSubmit}>
+        <form className="access-form" onSubmit={onSubmit} noValidate>
+          <WalletNameField value={walletName} onChange={setWalletName} />
           <label htmlFor="wallet-recovery">Phrase de récupération</label>
           <textarea id="wallet-recovery" rows="3" autoComplete="off" spellCheck="false" value={recoveryInput} onChange={(event) => setRecoveryInput(event.target.value)} placeholder="12, 15, 18, 21 ou 24 mots séparés par des espaces" required />
           <small className={validWordCount ? 'word-count valid' : 'word-count'}>{wordCount} mots · {validWordCount ? 'longueur valide' : '12, 15, 18, 21 ou 24 mots'}</small>
           <label htmlFor="wallet-password">Nouveau mot de passe pour ce navigateur</label>
-          <input id="wallet-password" type="password" autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} minLength={8} required />
+          <input id="wallet-password" type="password" autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} required />
           <label htmlFor="wallet-password-confirm">Confirmer le mot de passe</label>
-          <input id="wallet-password-confirm" type="password" autoComplete="new-password" value={passwordConfirmation} onChange={(event) => setPasswordConfirmation(event.target.value)} minLength={8} required />
+          <input id="wallet-password-confirm" type="password" autoComplete="new-password" value={passwordConfirmation} onChange={(event) => setPasswordConfirmation(event.target.value)} required />
           <small>8 caractères minimum, avec une majuscule, une minuscule, un chiffre et un symbole. Aucun espace.</small>
-          <button className="access-primary" disabled={busy || !validWordCount || !passwordStrong || password !== passwordConfirmation} type="submit">{busy ? 'Importation…' : 'Importer avec la phrase'}</button>
+          <button className="access-primary" disabled={busy || !validWordCount} type="submit">{busy ? 'Importation…' : 'Importer avec la phrase'}</button>
         </form>
-        <div className="access-divider"><span />ou<span /></div>
-        <button className="metamask-button" type="button" onClick={onConnectMetaMask} disabled={busy}>
-          <span className="metamask-mark">M</span>{busy ? 'Connexion…' : 'Se connecter avec MetaMask'}
-        </button>
         <button className="access-text-link" type="button" onClick={() => setMode('keystore')}>Importer plutôt un fichier keystore chiffré</button>
       </>}
 
@@ -2125,6 +4208,7 @@ function WalletAccess({
         <h1 id="access-title">Importer un keystore</h1>
         <p className="access-description">Sélectionnez le fichier JSON de sauvegarde et saisissez son mot de passe.</p>
         <form className="access-form" onSubmit={onSubmit}>
+          <WalletNameField value={walletName} onChange={setWalletName} />
           <label htmlFor="wallet-keystore">Fichier JSON</label>
           <input id="wallet-keystore" type="file" accept=".json,application/json" onChange={onFileChange} required />
           {keystoreFile && <small>Fichier chargé. Son contenu sera déchiffré localement.</small>}
@@ -2139,9 +4223,14 @@ function WalletAccess({
         <h1 id="access-title">Ouvrir mon wallet</h1>
         <p className="access-description">Le portefeuille chiffré est conservé dans ce navigateur.</p>
         <form className="access-form" onSubmit={onSubmit}>
+          <WalletNameField value={walletName} onChange={setWalletName} />
           <label htmlFor="saved-wallet">Adresse du portefeuille</label>
           <select id="saved-wallet" value={selectedWalletAddress} onChange={(event) => setSelectedWalletAddress(event.target.value)} required>
-            {savedWalletAddresses.map((address) => <option key={address} value={address}>{shorten(address, 10, 8)}</option>)}
+            {savedWalletAddresses.map((address) => (
+              <option key={address} value={address}>
+                {savedWalletNames[address.toLowerCase()] || defaultWalletName(address, savedWalletAddresses)}
+              </option>
+            ))}
           </select>
           <label htmlFor="wallet-password">Mot de passe</label>
           <input id="wallet-password" type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} required />

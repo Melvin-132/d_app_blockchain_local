@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 900" fill="none">
+  <defs>
+    <linearGradient id="sky" x1="84" y1="53" x2="653" y2="824" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#132954"/>
+      <stop offset=".54" stop-color="#345C92"/>
+      <stop offset="1" stop-color="#101A35"/>
+    </linearGradient>
+    <radialGradient id="moon" cx="0" cy="0" r="1" gradientTransform="matrix(0 246 -246 0 365 377)" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#E9F8FF" stop-opacity=".94"/>
+      <stop offset=".16" stop-color="#9ED7F5" stop-opacity=".68"/>
+      <stop offset="1" stop-color="#9ED7F5" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="water" x1="146" y1="620" x2="553" y2="802" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#6CA9D1"/>
+      <stop offset=".5" stop-color="#334E82"/>
+      <stop offset="1" stop-color="#1A2850"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#sky)" d="M0 0h720v900H0z"/>
+  <circle cx="365" cy="378" r="246" fill="url(#moon)"/>
+  <circle cx="365" cy="378" r="127" fill="#DDF5FF" fill-opacity=".92"/>
+  <path d="M0 583c103-67 175-72 269-20 99 55 158 54 261-1 75-40 129-42 190-7v345H0V583Z" fill="url(#water)"/>
+  <path d="M0 661c93-42 159-37 241 10 92 53 153 53 250 0 90-49 154-50 229-14v243H0V661Z" fill="#15264B" fill-opacity=".77"/>
+  <path d="M148 715c70-20 133-17 198 9m45 17c63-12 123-8 180 13m-332 49c62-16 118-14 171 6m88-5c45-8 82-6 119 6" stroke="#B6E9FF" stroke-linecap="round" stroke-opacity=".53" stroke-width="5"/>
+  <g fill="#E5F8FF">
+    <circle cx="106" cy="155" r="3"/><circle cx="562" cy="184" r="2"/><circle cx="514" cy="305" r="3"/>
+    <circle cx="182" cy="294" r="2"/><circle cx="606" cy="437" r="2"/><circle cx="97" cy="453" r="2"/>
+  </g>
+</svg>

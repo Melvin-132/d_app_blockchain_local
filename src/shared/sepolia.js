@@ -1,5 +1,4 @@
 import {
-  BrowserProvider,
   Contract,
   Interface,
   JsonRpcProvider,
@@ -13,10 +12,17 @@ import {
   fetchWalletTokenTransfers,
   normalizeWalletTokenTransfers,
 } from './routescan.js';
-import { parseCydTransferAmount, parseEthTransferAmount } from './transfer-amount.js';
+import {
+  parseAssetTransferAmount,
+  parseCydTransferAmount,
+  parseEthTransferAmount,
+} from './transfer-amount.js';
+import {
+  ETHEREUM_ERC20_ASSETS,
+  getEthereumErc20Asset,
+} from './ethereum-assets.js';
 import { normalizeRecoveryPhrase } from './recovery-phrase.js';
 import { getRetryLogRangeEnd } from './rpc-log-range.js';
-import { ensureWalletNetwork } from './wallet-network.js';
 import { assertStrongWalletPassword } from './wallet-password.js';
 import { getStoredWallet, getStoredWallets, saveStoredWallet } from './wallet-storage.js';
 import deployment from '../../contracts/sepolia-deployment.json';
@@ -112,51 +118,6 @@ export async function importBrowserWalletFromPhrase(phrase, password) {
   return connectedWallet;
 }
 
-async function getMetaMaskWallet(asset, accountRequestMethod) {
-  const injectedProvider = window.ethereum;
-  if (!injectedProvider?.request) {
-    throw new Error('MetaMask est introuvable. Installez ou activez son extension, puis réessayez.');
-  }
-  if (!['CYD', 'ETH'].includes(asset)) {
-    throw new Error('Choisissez CYD sur Sepolia ou ETH sur Ethereum Mainnet.');
-  }
-  const network = asset === 'ETH' ? ETHEREUM_MAINNET : CHAIN;
-
-  const accounts = await injectedProvider.request({ method: accountRequestMethod });
-  if (!Array.isArray(accounts) || !accounts[0]) {
-    throw new Error('MetaMask n’a pas partagé de compte avec cette application.');
-  }
-
-  await ensureWalletNetwork(injectedProvider, {
-    ...network,
-    nativeCurrency: asset === 'ETH'
-      ? ETHEREUM_MAINNET.nativeCurrency
-      : { name: 'Sepolia Ether', symbol: 'ETH', decimals: 18 },
-    explorerUrl: asset === 'ETH'
-      ? ETHEREUM_MAINNET.explorerUrl
-      : 'https://sepolia.etherscan.io',
-  });
-
-  const browserProvider = new BrowserProvider(injectedProvider);
-  return browserProvider.getSigner(accounts[0]);
-}
-
-export function connectMetaMaskWallet(asset = 'CYD') {
-  return getMetaMaskWallet(asset, 'eth_requestAccounts');
-}
-
-export function reconnectMetaMaskWallet(asset = 'CYD') {
-  return getMetaMaskWallet(asset, 'eth_accounts');
-}
-
-export async function restoreBrowserWalletSession(privateKey, address) {
-  const wallet = new Wallet(privateKey);
-  if (wallet.address.toLowerCase() !== address.toLowerCase()) {
-    throw new Error('La clé de session ne correspond pas au portefeuille enregistré.');
-  }
-  return connectBrowserWallet(wallet);
-}
-
 export async function unlockBrowserWallet(password, address) {
   const wallets = getStoredWallets(window.localStorage);
   if (!wallets.length) {
@@ -215,6 +176,20 @@ function tokenContract(signerOrProvider = provider) {
     [
       'function balanceOf(address) view returns (uint256)',
       'function transfer(address to, uint256 amount) returns (bool)',
+      'function decimals() view returns (uint8)',
+      'event Transfer(address indexed from, address indexed to, uint256 value)',
+    ],
+    signerOrProvider,
+  );
+}
+
+function ethereumErc20Contract(symbol, signerOrProvider = ethereumMainnetProvider) {
+  const { contractAddress } = getEthereumErc20Asset(symbol);
+  return new Contract(
+    contractAddress,
+    [
+      'function balanceOf(address) view returns (uint256)',
+      'function transfer(address to, uint256 amount)',
       'function decimals() view returns (uint8)',
       'event Transfer(address indexed from, address indexed to, uint256 value)',
     ],
@@ -334,12 +309,20 @@ export async function getMainnetEthBalance(address) {
   return ethereumMainnetProvider.getBalance(getAddress(address));
 }
 
+export async function getEthereumTokenBalance(address, symbol) {
+  return ethereumErc20Contract(symbol).balanceOf(getAddress(address));
+}
+
 export async function getSepoliaEthBalance(address) {
   return provider.getBalance(getAddress(address));
 }
 
 export function formatEthUnits(value, maximumFractionDigits = 6) {
-  const decimal = formatUnits(BigInt(value), 18);
+  return formatAssetUnits(value, 18, maximumFractionDigits);
+}
+
+export function formatAssetUnits(value, decimals, maximumFractionDigits = decimals) {
+  const decimal = formatUnits(BigInt(value), decimals);
   const [whole, fraction = ''] = decimal.split('.');
   const displayedFraction = fraction.slice(0, maximumFractionDigits).replace(/0+$/, '');
   const groupedWhole = BigInt(whole).toLocaleString('fr-FR');
@@ -537,13 +520,43 @@ export async function sendEth(signer, recipient, amount) {
   });
 }
 
-async function getEthereumMainnetSigner(signer) {
-  if (signer.provider instanceof BrowserProvider) {
-    const network = await signer.provider.getNetwork();
-    if (network.chainId !== ETHEREUM_MAINNET.id) {
-      throw new Error('Connectez MetaMask au réseau Ethereum Mainnet pour envoyer de vrais ETH.');
-    }
-    return signer;
+export async function estimateEthereumTokenTransfer(signer, symbol, recipient, amount) {
+  const asset = getEthereumErc20Asset(symbol);
+  const to = getAddress(recipient);
+  const value = parseAssetTransferAmount(amount, asset.decimals, symbol);
+  const mainnetSigner = await getEthereumMainnetSigner(signer);
+  const sender = await mainnetSigner.getAddress();
+  const contract = ethereumErc20Contract(symbol, mainnetSigner);
+  const [feeData, nativeBalance, tokenBalance] = await Promise.all([
+    ethereumMainnetProvider.getFeeData(),
+    ethereumMainnetProvider.getBalance(sender),
+    contract.balanceOf(sender),
+  ]);
+  if (tokenBalance < value) {
+    throw new Error(`Solde ${symbol} insuffisant.`);
   }
+  const gasLimit = await contract.transfer.estimateGas(to, value);
+  const feePerGas = feeData.gasPrice ?? feeData.maxFeePerGas;
+  if (feePerGas === null || feePerGas === undefined) {
+    throw new Error('Impossible de récupérer les frais du réseau Ethereum.');
+  }
+  const fee = gasLimit * feePerGas;
+  if (nativeBalance < fee) {
+    throw new Error('Solde ETH insuffisant pour payer les frais du transfert de token.');
+  }
+  return { gasLimit, fee, value };
+}
+
+export async function sendEthereumToken(signer, symbol, recipient, amount) {
+  const mainnetSigner = await getEthereumMainnetSigner(signer);
+  const estimate = await estimateEthereumTokenTransfer(mainnetSigner, symbol, recipient, amount);
+  return ethereumErc20Contract(symbol, mainnetSigner).transfer(
+    getAddress(recipient),
+    estimate.value,
+    { gasLimit: estimate.gasLimit },
+  );
+}
+
+async function getEthereumMainnetSigner(signer) {
   return signer.connect(ethereumMainnetProvider);
 }

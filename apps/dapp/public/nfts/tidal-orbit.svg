@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 900" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="35" y1="27" x2="689" y2="891" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#092B45"/><stop offset=".55" stop-color="#176D83"/><stop offset="1" stop-color="#101B3E"/>
+    </linearGradient>
+    <linearGradient id="orb" x1="242" y1="263" x2="501" y2="602" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#ECFFFF"/><stop offset=".4" stop-color="#77DBE3"/><stop offset="1" stop-color="#6677CE"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0" cy="0" r="1" gradientTransform="matrix(0 311 -302 0 358 448)" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#83F5E9" stop-opacity=".34"/><stop offset="1" stop-color="#83F5E9" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <path fill="url(#bg)" d="M0 0h720v900H0z"/><circle cx="358" cy="448" r="302" fill="url(#glow)"/>
+  <ellipse cx="360" cy="448" stroke="#B4F7F1" stroke-opacity=".68" stroke-width="3" rx="236" ry="111" transform="rotate(-32 360 448)"/>
+  <ellipse cx="360" cy="448" stroke="#9CC8FF" stroke-opacity=".62" stroke-width="2" rx="236" ry="111" transform="rotate(32 360 448)"/>
+  <circle cx="360" cy="448" r="130" fill="url(#orb)"/>
+  <path d="M306 466c32-75 87-105 149-91-22 72-76 120-149 91Z" fill="#E9FFFF" fill-opacity=".72"/>
+  <circle cx="544" cy="327" r="13" fill="#E3FFFF"/><circle cx="166" cy="581" r="9" fill="#A4C8FF"/>
+  <circle cx="359" cy="201" r="7" fill="#E3FFFF"/><circle cx="394" cy="712" r="11" fill="#82EEE5"/>
+  <g fill="#C5EFFF" fill-opacity=".8"><circle cx="125" cy="160" r="3"/><circle cx="601" cy="191" r="2"/><circle cx="105" cy="737" r="2"/><circle cx="614" cy="690" r="3"/></g>
+</svg>

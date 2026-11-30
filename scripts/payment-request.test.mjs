@@ -19,7 +19,15 @@ test('builds a receive link without requiring a preset amount', () => {
 test('preserves the selected supported asset in a receive link', () => {
   const url = new URL(createCydPaymentUrl('/dapp/', address, '', 'https://example.test', 'ETH'));
   assert.equal(url.searchParams.get('asset'), 'ETH');
+  const tokenUrl = new URL(createCydPaymentUrl('/dapp/', address, '', 'https://example.test', 'USDC'));
+  assert.equal(tokenUrl.searchParams.get('asset'), 'USDC');
+  const avaxUrl = new URL(createCydPaymentUrl('/dapp/', address, '', 'https://example.test', 'AVAX'));
+  assert.equal(avaxUrl.searchParams.get('asset'), 'AVAX');
+  assert.throws(() => createCydPaymentUrl('/dapp/', address, '1.0000001', 'https://example.test', 'USDC'), /6 décimales/);
   assert.throws(() => createCydPaymentUrl('/dapp/', address, '', 'https://example.test', 'BTC'), /pas pris en charge/);
+  assert.throws(() => createCydPaymentUrl('/dapp/', address, '', 'https://example.test', 'DOGE'), /pas pris en charge/);
+  assert.throws(() => createCydPaymentUrl('/dapp/', address, '', 'https://example.test', 'SOL'), /pas pris en charge/);
+  assert.throws(() => createCydPaymentUrl('/dapp/', address, '', 'https://example.test', 'TRX'), /pas pris en charge/);
 });
 
 test('rejects invalid addresses and zero or malformed payment amounts', () => {

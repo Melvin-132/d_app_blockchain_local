@@ -1,26 +1,30 @@
+import { isSupportedWalletAsset } from './wallet-assets.js';
+
 const WALLET_SESSION_KEY = 'clayde.wallet.tab-session.v1';
 const ADDRESS_PATTERN = /^0x[a-fA-F0-9]{40}$/;
-const PRIVATE_KEY_PATTERN = /^0x[a-fA-F0-9]{64}$/;
-const ASSETS = new Set(['', 'CYD', 'ETH']);
-const VIEWS = new Set(['home', 'send', 'receive', 'activity', 'settings']);
+const DETAIL_ASSET_ID_PATTERN = /^[a-z0-9-]{1,64}$/i;
+const VIEWS = new Set(['home', 'send', 'receive', 'activity', 'market', 'tokens', 'asset-detail', 'nfts', 'settings']);
 
 function validateSession(value) {
+  const detailAssetId = value && value.detailAssetId !== undefined
+    ? value.detailAssetId
+    : '';
   if (!value || typeof value !== 'object'
     || !ADDRESS_PATTERN.test(value.address)
-    || !ASSETS.has(value.selectedAsset)
+    || (value.selectedAsset !== '' && !isSupportedWalletAsset(value.selectedAsset))
     || !VIEWS.has(value.walletView)
+    || typeof detailAssetId !== 'string'
+    || (value.walletView === 'asset-detail' && !DETAIL_ASSET_ID_PATTERN.test(detailAssetId))
+    || (detailAssetId && !DETAIL_ASSET_ID_PATTERN.test(detailAssetId))
     || !['local', 'metamask'].includes(value.source)) {
     throw new Error('La session du portefeuille est invalide.');
   }
-  if (value.source === 'local' && !PRIVATE_KEY_PATTERN.test(value.privateKey)) {
-    throw new Error('La clé de la session locale est invalide.');
-  }
   return {
     address: value.address,
-    source: value.source,
-    privateKey: value.source === 'local' ? value.privateKey : '',
+    source: 'local',
     selectedAsset: value.selectedAsset,
     walletView: value.walletView,
+    detailAssetId,
   };
 }
 
@@ -33,7 +37,9 @@ export function readWalletSession(storage) {
   } catch {
     throw new Error('La session enregistrée est illisible.');
   }
-  return validateSession(session);
+  const validatedSession = validateSession(session);
+  storage.setItem(WALLET_SESSION_KEY, JSON.stringify(validatedSession));
+  return validatedSession;
 }
 
 export function saveWalletSession(storage, session) {

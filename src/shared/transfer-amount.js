@@ -27,3 +27,19 @@ export function parseEthTransferAmount(amount) {
   }
   return value;
 }
+
+export function parseAssetTransferAmount(amount, decimals, assetName = 'token') {
+  if (!Number.isInteger(decimals) || decimals < 0 || decimals > 18) {
+    throw new Error('La précision configurée pour ce token est invalide.');
+  }
+  const normalizedAmount = String(amount).trim().replace(',', '.');
+  const precision = decimals === 0 ? '' : `(?:\\.\\d{1,${decimals}})?`;
+  if (!(new RegExp(`^\\d+${precision}$`)).test(normalizedAmount)) {
+    throw new Error(`Saisissez un montant ${assetName} positif avec au maximum ${decimals} décimales.`);
+  }
+  const value = parseUnits(normalizedAmount, decimals);
+  if (value <= 0n) {
+    throw new Error(`Saisissez un montant ${assetName} supérieur à zéro.`);
+  }
+  return value;
+}

@@ -70,6 +70,24 @@
 .receive-card { display: grid; justify-items: center; max-width: 560px; margin: 24px auto; padding: 30px 22px; text-align: center; }
 .receive-icon { display: grid; place-items: center; width: 60px; height: 60px; margin-bottom: 12px; border-radius: 16px; color: #236fd1; background: #eaf3ff; font-size: 25px; }
 .receive-card p, .settings-card p { color: #7e8ba0; font-size: 11px; }
+.wallet-network-picker { position: relative; z-index: 3; width: min(100%, 360px); margin: 4px 0 8px; }
+.wallet-network-selector-label { display: block; margin: 0 0 7px; color: #778096; font-size: 11px; font-weight: 700; }
+.wallet-network-trigger { display: flex; width: 100%; min-height: 48px; align-items: center; gap: 10px; padding: 8px 14px; border: 1px solid #dfe4ed; border-radius: 26px; color: #252b38; background: #f5f6fa; text-align: left; cursor: pointer; }
+.wallet-network-trigger:focus-visible, .wallet-network-option:focus-visible { outline: 2px solid #7259df; outline-offset: 2px; }
+.wallet-network-trigger > span:nth-child(2) { flex: 1; font-size: 13px; font-weight: 700; }
+.wallet-network-logo { width: 28px; height: 28px; flex: 0 0 28px; overflow: hidden; border-radius: 50%; object-fit: cover; background: #fff; }
+.wallet-network-logo.eth-symbol { width: 28px; height: 28px; flex-basis: 28px; border-radius: 50%; }
+.wallet-network-logo svg { width: 17px; height: 17px; }
+.wallet-network-placeholder { display: grid; place-items: center; color: #7052d5; background: #ede8ff; }
+.wallet-network-chevron { width: 12px; height: 12px; transform: rotate(90deg); transition: transform .16s ease; }
+.wallet-network-chevron.is-open { transform: rotate(-90deg); }
+.wallet-network-menu { position: absolute; top: calc(100% + 4px); left: 0; z-index: 8; width: 100%; max-height: 300px; overflow-y: auto; padding: 5px; border: 1px solid #dedfe8; border-radius: 15px; background: #fff; box-shadow: 0 14px 34px #14121e33; }
+.wallet-network-option { display: flex; width: 100%; min-height: 48px; align-items: center; gap: 11px; padding: 8px 10px; border: 0; border-radius: 10px; color: #252b38; background: transparent; text-align: left; cursor: pointer; }
+.wallet-network-option:hover, .wallet-network-option[aria-selected="true"] { background: #f2efff; }
+.wallet-network-option-name { flex: 1; font-size: 12px; font-weight: 650; }
+.wallet-network-check { color: #5740d8; font-size: 18px; font-weight: 800; }
+.send-network-empty { margin: 4px 18px 14px; color: #8290a4; font-size: 11px; }
+.receive-network-warning { max-width: 440px; padding: 12px 15px; border-radius: 12px; color: #79500d !important; background: #fff3df; line-height: 1.5; text-align: left; }
 .receive-address { max-width: 100%; margin: 12px 0; padding: 11px; border: 1px dashed #c9d6e8; border-radius: 8px; overflow-wrap: anywhere; background: #f8faff; color: #334865; font-size: 11px; }
 .receive-card .secondary-button { display: flex; align-items: center; gap: 8px; }
 .settings-card { max-width: 700px; margin-top: 20px; padding: 20px; }
@@ -125,7 +143,7 @@
   border: 1px solid #2a2c39; border-radius: 999px; color: #d7d8e2;
   background: #171923; font-size: 11px; font-weight: 700;
 }
-.network-dot { width: 7px; height: 7px; border-radius: 50%; background: #8d78e4; }
+.network-dot { width: 7px; height: 7px; border-radius: 50%; background: #9c87ff; }
 .account-chip { cursor: pointer; }
 .account-chip:hover { border-color: #6752a8; }
 .network-chip .online-dot { width: 7px; height: 7px; margin: 0; }
@@ -206,7 +224,7 @@
 .activity-date { display: block; margin-top: 4px; color: #858999; font-size: 9px; }
 .wallet-shell .amount-out { color: #ff8292; }
 .wallet-shell .amount-in { color: #6bd2a8; }
-.wallet-shell .link-button { color: #b7a5ff; }
+.wallet-shell .link-button { color: #9dcaff; }
 .wallet-shell .tx-type.sent { color: #c4b8ff; background: #30284a; }
 .wallet-shell .tx-type.received { color: #7be0b8; background: #1a3b32; }
 .wallet-shell .empty-state { color: #9699a8; }
@@ -227,10 +245,6 @@
 .wallet-shell .send-form input:focus, .wallet-shell .send-form textarea:focus { border-color: #8c75e1; box-shadow: 0 0 0 3px #8c75e122; }
 .amount-label-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .amount-label-row label { margin: 0; }
-.metamask-inline { display: inline-flex; align-items: center; gap: 7px; padding: 5px 8px; border: 1px solid #40375a; border-radius: 7px; color: #e6deff; background: #211d30; font-size: 9px; font-weight: 700; }
-.metamask-inline:hover { border-color: #8065d6; background: #302747; }
-.metamask-inline:disabled { opacity: .6; cursor: wait; }
-.wallet-shell .metamask-inline .metamask-mark { width: 18px; height: 18px; border-radius: 5px; font-size: 9px; }
 .wallet-shell .minimum-amount { color: #a5a4b0; }
 .wallet-shell .send-card { max-width: 690px; margin: 20px auto; padding: 3px 22px 18px; border-color: #292b36; background: #151720; }
 .section-intro { display: flex; align-items: center; gap: 13px; padding: 18px 0 4px; }
@@ -251,6 +265,14 @@
 .wallet-shell .receive-card { max-width: 640px; margin: 28px auto; padding: 27px; border-color: #292b36; color: #e8eaf2; background: #151720; }
 .wallet-shell .receive-card h2 { color: #f2f0f8; }
 .wallet-shell .receive-card p, .wallet-shell .settings-card p { color: #a1a3b0; }
+.wallet-shell .receive-card .wallet-network-selector-label { text-align: center; }
+.wallet-shell .wallet-network-selector-label { color: #aaa8b8; }
+.wallet-shell .wallet-network-trigger { border-color: #454253; color: #f2f0f8; background: #171821; }
+.wallet-shell .wallet-network-menu { border-color: #393744; background: #191a23; box-shadow: 0 14px 34px #0008; }
+.wallet-shell .wallet-network-option { color: #f0eef7; }
+.wallet-shell .wallet-network-option:hover, .wallet-shell .wallet-network-option[aria-selected="true"] { background: #2b263a; }
+.wallet-shell .send-network-empty { color: #a1a3b0; }
+.wallet-shell .receive-network-warning { color: #f4d8a4 !important; background: #3a3021; }
 .wallet-shell .receive-address { width: 100%; color: #e3e1ee; border-color: #4a4658; background: #10121a; }
 .receive-qr { display: block; width: min(100%, 240px); height: auto; margin: 12px auto; padding: 9px; border-radius: 12px; background: #fff; }
 .receive-qr-placeholder { display: grid; width: 240px; height: 240px; margin: 12px auto; border: 1px dashed #4a4658; border-radius: 12px; color: #a1a3b0; background: #10121a; font-size: 11px; place-items: center; }
@@ -303,7 +325,7 @@
 }
 .about-dialog-mark {
   display: grid; width: 42px; height: 42px; border-radius: 13px;
-  color: #fff; background: linear-gradient(140deg, #6658eb, #2e8bff);
+  color: #fff; background: linear-gradient(140deg, #6747c7, #9c72ed);
   font: 800 24px Manrope, sans-serif; place-items: center;
 }
 .about-dialog > .access-kicker { margin: 0; }
@@ -340,7 +362,7 @@
   color: #aaa8b7; background: #11131c; font-size: 10px; line-height: 1.5;
 }
 .incoming-transfer-balance strong { color: #f0edf8; overflow-wrap: anywhere; }
-.incoming-transfer-dialog > a { display: inline-flex; align-items: center; gap: 7px; color: #b7a5ff; font-size: 11px; font-weight: 700; }
+.incoming-transfer-dialog > a { display: inline-flex; align-items: center; gap: 7px; color: #c9b8ff; font-size: 11px; font-weight: 700; }
 .incoming-transfer-dialog .primary-button { width: 100%; margin-top: 3px; }
 
 .wallet-connected-shell .wallet-sidebar {
@@ -497,23 +519,6 @@
 .market-asset-value small.is-negative, .market-detail-dialog .is-negative { color: #ff7b88; }
 .market-no-quote { color: #aaa4bd; font-size: 9px; line-height: 1.4; text-align: center; }
 .market-disclaimer { margin: 18px 0 0; color: #aaa4bd; font-size: 9px; line-height: 1.55; }
-.nft-example-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
-.nft-example-card { overflow: hidden; min-width: 0; border: 1px solid #333442; border-radius: 15px; background: #191a24; }
-.nft-example-art { position: relative; display: grid; min-height: 105px; overflow: hidden; color: #fff; place-items: center; }
-.nft-example-art::before, .nft-example-art::after { position: absolute; border: 1px solid #ffffff75; border-radius: 50%; content: ''; }
-.nft-example-art::before { width: 70px; height: 70px; transform: rotate(38deg) scaleX(.55); }
-.nft-example-art::after { width: 48px; height: 48px; transform: rotate(-35deg) scaleX(.55); }
-.nft-example-art span { z-index: 1; color: #fff; font-size: 31px; text-shadow: 0 2px 15px #fff9; }
-.nft-example-art.art-aurora { background: radial-gradient(ellipse at 50% 30%, #e6b9ff 0, #8358bc 24%, #28234d 62%, #10101e 100%); }
-.nft-example-art.art-nebula { background: radial-gradient(ellipse at 70% 40%, #ffbfda 0, #a23d94 22%, #352463 56%, #10101e 100%); }
-.nft-example-art.art-guardian { background: radial-gradient(ellipse at 50% 36%, #d2b2ff 0, #6848ac 30%, #202044 65%, #10101e 100%); }
-.nft-example-art.art-garden { background: radial-gradient(ellipse at 35% 36%, #cdf9d8 0, #548a8a 20%, #41417c 54%, #10101e 100%); }
-.nft-example-art.art-void { background: radial-gradient(ellipse at 65% 35%, #f7d49e 0, #a64e70 23%, #3b245c 60%, #10101e 100%); }
-.nft-example-info { display: grid; gap: 4px; padding: 9px; }
-.nft-example-info strong { overflow: hidden; color: #f2efff; font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
-.nft-example-info small { overflow: hidden; color: #aaa4bd; font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }
-.nft-example-info span { margin-top: 3px; color: #c2aaff; font-size: 8px; }
-.nft-example-note { margin: 10px 0 0; }
 .market-detail-overlay { position: fixed; z-index: 60; inset: 0; display: grid; padding: 20px; background: #090a10a8; backdrop-filter: blur(6px); place-items: center; animation: overlay-in .18s ease-out both; }
 .market-detail-dialog { position: relative; display: grid; width: min(100%, 420px); gap: 12px; padding: 25px; border: 1px solid #333442; border-radius: 19px; color: #f2efff; background: #151720; box-shadow: 0 25px 85px #0009; animation: welcome-rise .25s ease-out both; }
 .market-detail-close { position: absolute; top: 10px; right: 12px; width: 30px; height: 30px; border: 0; border-radius: 50%; color: #d3cae5; background: #30283e; font-size: 20px; cursor: pointer; }
@@ -541,8 +546,6 @@
   .wallet-shell .wallet-topbar { align-items: flex-start; flex-wrap: wrap; }
   .wallet-shell .account-chip, .wallet-shell .network-chip { margin-left: auto; }
   .wallet-shell .wallet-topbar h1 { font-size: 21px; }
-  .nft-example-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .nft-example-art { min-height: 120px; }
   .wallet-hero { padding: 18px; }
   .wallet-hero h2 { font-size: 18px; }
   .wallet-shell .wallet-bottom-nav {
@@ -601,7 +604,7 @@
 .wallet-access-shell::after {
   right: -155px;
   bottom: 4%;
-  background: radial-gradient(circle at 35% 35%, #4178ff7a, #3348a744 45%, transparent 72%);
+  background: radial-gradient(circle at 35% 35%, #9a426f80, #61263f55 45%, transparent 72%);
   animation: welcome-orbit 13s ease-in-out infinite alternate-reverse;
 }
 .wallet-access-main {
@@ -634,12 +637,12 @@
 }
 .welcome-card { text-align: center; }
 .welcome-brand-animation { position: relative; display: grid; width: 64px; height: 64px; margin: 0 auto 17px; place-items: center; }
-.welcome-brand-orbit { position: absolute; inset: 2px; border: 1px solid #8e78f5a8; border-radius: 50%; animation: welcome-brand-spin 3.2s ease-out 1; }
-.welcome-brand-orbit::before { position: absolute; top: 8px; left: 7px; width: 6px; height: 6px; border-radius: 50%; background: #5de3ee; box-shadow: 0 0 12px #5de3ee; content: ''; }
+.welcome-brand-orbit { position: absolute; inset: 2px; border: 1px solid #9c87ffb0; border-radius: 50%; animation: welcome-brand-spin 3.2s ease-out 1; }
+.welcome-brand-orbit::before { position: absolute; top: 8px; left: 7px; width: 6px; height: 6px; border-radius: 50%; background: #c9b8ff; box-shadow: 0 0 12px #9c87ff; content: ''; }
 .welcome-brand-mark { z-index: 1; width: 42px; height: 42px; border-radius: 14px; font-size: 24px; animation: welcome-brand-pulse 1.4s ease-in-out 2; }
 .access-kicker {
   margin: 0 0 11px;
-  color: #a895ff;
+  color: #83baff;
   font-size: 9px;
   font-weight: 800;
   letter-spacing: 1.7px;
@@ -651,7 +654,7 @@
   letter-spacing: -1.2px;
   line-height: 1.13;
 }
-.welcome-card h1 span { color: #aa96ff; }
+.welcome-card h1 span { color: #83baff; }
 .welcome-description, .access-description {
   max-width: 390px;
   margin: 13px auto 25px;
@@ -674,14 +677,14 @@
   text-align: left;
   transition: transform .18s ease, border-color .18s ease, background .18s ease, box-shadow .18s ease;
 }
-.welcome-action:hover { transform: translateY(-2px); border-color: #9c83ff77; background: #ffffff0d; box-shadow: 0 12px 30px #0003; }
+.welcome-action:hover { transform: translateY(-2px); border-color: #64aaf377; background: #ffffff0d; box-shadow: 0 12px 30px #0003; }
 .welcome-action-icon {
   display: grid;
   width: 42px;
   height: 42px;
   border-radius: 12px;
-  color: #c8baff;
-  background: #7858e326;
+  color: #a9d2ff;
+  background: #287ccc2b;
   font-size: 17px;
   place-items: center;
 }
@@ -689,14 +692,14 @@
 .welcome-action strong, .welcome-action small { display: block; }
 .welcome-action strong { font-size: 13px; }
 .welcome-action small { margin-top: 4px; color: #999caf; font-size: 10px; line-height: 1.45; }
-.welcome-arrow { color: #b7a5ff; font-size: 21px; text-align: right; }
+.welcome-arrow { color: #83baff; font-size: 21px; text-align: right; }
 .welcome-import .welcome-arrow { color: #78d5c9; }
 .welcome-saved-link, .access-text-link {
   display: block;
   margin: 15px auto 0;
   padding: 6px;
   border: 0;
-  color: #b6a8ed;
+  color: #9dcaff;
   background: transparent;
   font-size: 10px;
 }
@@ -710,7 +713,7 @@
   color: #888da1;
   font-size: 10px;
 }
-.welcome-privacy svg, .access-security svg { color: #9b8ddd; font-size: 12px; }
+.welcome-privacy svg, .access-security svg { color: #74b6ff; font-size: 12px; }
 .access-card { width: min(100%, 510px); padding-top: 36px; }
 .access-back {
   display: grid;
@@ -723,7 +726,7 @@
   background: #ffffff08;
   place-items: center;
 }
-.access-back:hover { color: #fff; border-color: #9781f4; background: #ffffff12; }
+.access-back:hover { color: #fff; border-color: #64aaf3; background: #ffffff12; }
 .access-card h1 { font-size: clamp(24px, 5vw, 31px); letter-spacing: -.5px; }
 .access-card .access-description { margin: 9px 0 22px; }
 .access-form { display: grid; gap: 10px; }
@@ -739,7 +742,7 @@
   background: #090c15;
   font: 12px 'DM Sans', sans-serif;
 }
-.access-form input:focus, .access-form select:focus, .access-form textarea:focus { border-color: #8d78e4; box-shadow: 0 0 0 3px #8d78e422; }
+.access-form input:focus, .access-form select:focus, .access-form textarea:focus { border-color: #56a4f5; box-shadow: 0 0 0 3px #328be422; }
 .access-form input::placeholder, .access-form textarea::placeholder { color: #717589; }
 .access-form textarea { min-height: 88px; resize: vertical; line-height: 1.7; }
 .access-form input[type="file"] { padding: 9px; }
@@ -757,43 +760,13 @@
   border: 0;
   border-radius: 10px;
   color: #fff;
-  background: linear-gradient(105deg, #7351e8, #5684f5);
+  background: linear-gradient(105deg, #125bbb, #2589ed);
   font-size: 11px;
   font-weight: 800;
   transition: transform .18s ease, filter .18s ease, opacity .18s ease;
 }
 .access-primary:not(:disabled):hover { transform: translateY(-1px); filter: brightness(1.12); }
 .access-primary:disabled { opacity: .46; cursor: not-allowed; }
-.access-divider { display: flex; align-items: center; gap: 12px; margin: 17px 0 12px; color: #85899c; font-size: 10px; }
-.access-divider span { height: 1px; flex: 1; background: #ffffff14; }
-.metamask-button {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-  min-height: 43px;
-  border: 1px solid #ffffff1a;
-  border-radius: 10px;
-  color: #e8e6f0;
-  background: #ffffff08;
-  font-size: 11px;
-  font-weight: 700;
-  transition: border-color .18s ease, background .18s ease;
-}
-.metamask-button:hover { border-color: #e58b4b88; background: #e58b4b12; }
-.metamask-button:disabled { opacity: .6; cursor: wait; }
-.metamask-mark {
-  display: grid;
-  width: 24px;
-  height: 24px;
-  border-radius: 8px;
-  color: #fff;
-  background: linear-gradient(145deg, #f8a34a, #cf5f27);
-  font-size: 12px;
-  font-weight: 900;
-  place-items: center;
-}
 .access-card .access-security { margin-top: 21px; font-size: 9px; }
 .wallet-connected-shell .wallet-topbar { animation: view-enter .38s cubic-bezier(.2, .75, .25, 1) both; }
 .wallet-view { min-width: 0; animation: view-enter .38s cubic-bezier(.2, .75, .25, 1) both; }
@@ -999,10 +972,10 @@
   display: grid;
   width: 58px;
   height: 58px;
-  border: 1px solid #8e78f5a8;
+  border: 1px solid #9c87ffb0;
   border-radius: 19px;
   color: #fff;
-  background: linear-gradient(145deg, #7351e8, #426bd8);
+  background: linear-gradient(145deg, #6747c7, #9c72ed);
   box-shadow: 0 0 38px #8065ee55;
   font: 800 29px Manrope, sans-serif;
   place-items: center;
@@ -1012,7 +985,7 @@
 .navigation-transition small { color: #a4a7b7; font-size: 11px; }
 .wallet-shell a:not(.wallet-brand):hover { filter: brightness(1.2); }
 .wallet-nav button, .wallet-bottom-nav button, .welcome-action, .asset-choice,
-.access-primary, .metamask-button, .access-back, .secondary-button {
+.access-primary, .access-back, .secondary-button {
   -webkit-tap-highlight-color: transparent;
 }
 
@@ -1047,7 +1020,7 @@
   to { transform: translate3d(34px, 22px, 0) scale(1.08); }
 }
 @keyframes welcome-brand-spin { to { transform: rotate(360deg); } }
-@keyframes welcome-brand-pulse { 50% { transform: scale(1.07); box-shadow: 0 0 24px #6f5ad577; } }
+@keyframes welcome-brand-pulse { 50% { transform: scale(1.07); box-shadow: 0 0 24px #9c87ff77; } }
 @media (prefers-reduced-motion: reduce) {
   .welcome-brand-orbit, .welcome-brand-mark { animation: none; }
 }
@@ -1168,4 +1141,4853 @@
   .market-asset-value small { font-size: 8px; }
   .market-popular-list { gap: 7px; }
   .market-popular-list .market-asset-row { padding: 8px; gap: 7px; }
+}
+
+.wallet-trust-home-shell.wallet-trust-home-shell {
+  color: #17171b;
+  background: #fff;
+}
+.wallet-trust-home-shell .wallet-main {
+  width: min(100%, 860px);
+  max-width: 860px;
+  min-height: 100vh;
+  padding: 20px clamp(18px, 4vw, 42px) 48px;
+  background: #fff;
+}
+.wallet-trust-home-shell .wallet-topbar {
+  align-items: center;
+  margin-bottom: 20px;
+}
+.wallet-trust-home-shell .wallet-route-back { display: none; }
+.wallet-trust-home-shell .wallet-topbar h1 {
+  color: #17171b;
+  font-size: 19px;
+}
+.wallet-trust-home-shell .account-chip {
+  border-color: #e8e8ec;
+  color: #35353b;
+  background: #f7f7f9;
+}
+.trust-home-promo {
+  display: grid;
+  grid-template-columns: 46px minmax(0, 1fr) 36px;
+  align-items: center;
+  gap: 12px;
+  min-height: 72px;
+  margin-bottom: 30px;
+  padding: 12px 14px;
+  border: 1px solid #e8e8ed;
+  border-radius: 17px;
+  background: #fafafd;
+}
+.trust-home-promo-icon {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  color: #155bbb;
+  background: #eaf3ff;
+  font-size: 18px;
+  place-items: center;
+}
+.trust-home-promo > span:nth-child(2) { display: grid; gap: 3px; }
+.trust-home-promo strong { color: #24242a; font-size: 13px; }
+.trust-home-promo small { color: #7d7d87; font-size: 11px; }
+.trust-home-promo > button {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: 50%;
+  color: #55545d;
+  background: #f0f0f3;
+  place-items: center;
+}
+.trust-home-balance { display: grid; gap: 8px; margin: 0 0 30px; }
+.trust-home-eyebrow {
+  color: #777780;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1px;
+}
+.trust-home-balance strong {
+  color: #17171b;
+  font: 800 clamp(30px, 7vw, 43px) Manrope, sans-serif;
+  letter-spacing: -1.3px;
+  overflow-wrap: anywhere;
+}
+.trust-home-balance small { color: #777780; font-size: 11px; }
+.trust-home-actions {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0 0 34px;
+}
+.trust-home-actions button {
+  display: grid;
+  justify-items: center;
+  gap: 9px;
+  padding: 0;
+  border: 0;
+  color: #202027;
+  background: transparent;
+  font-size: 12px;
+  font-weight: 700;
+}
+.trust-home-actions button > span {
+  display: grid;
+  width: min(100%, 84px);
+  height: 76px;
+  border-radius: 19px;
+  color: #24242b;
+  background: #f0f0f2;
+  font-size: 23px;
+  place-items: center;
+  transition: background .16s ease, transform .16s ease;
+}
+.trust-home-actions button:hover > span { background: #e3efff; transform: translateY(-2px); }
+.trust-home-actions button:nth-child(3) > span { color: #fff; background: #155bbb; }
+.trust-home-actions button:disabled { color: #777780; cursor: not-allowed; }
+.trust-home-actions button:disabled > span { opacity: .7; }
+.trust-home-asset-list,
+.trust-home-nfts { margin-top: 25px; }
+.trust-home-asset-list h2,
+.trust-home-section-heading h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: #202027;
+  font: 700 19px Manrope, sans-serif;
+}
+.trust-home-section-heading h2 svg { font-size: 12px; }
+.trust-token-row {
+  display: grid;
+  width: 100%;
+  grid-template-columns: 48px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 11px;
+  min-height: 76px;
+  padding: 10px 0;
+  border: 0;
+  border-bottom: 1px solid #ededf0;
+  color: #202027;
+  background: transparent;
+  text-align: left;
+}
+button.trust-token-row { cursor: pointer; }
+.trust-token-row.is-selected { background: linear-gradient(90deg, #f2f7ff, transparent 80%); }
+.trust-token-icon {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  object-fit: contain;
+  place-items: center;
+}
+.trust-token-icon.eth-symbol {
+  border: 0;
+  color: #fff;
+  background: #155bbb;
+  font-size: 25px;
+}
+.trust-token-name { display: grid; gap: 4px; color: #202027; font-size: 14px; font-weight: 700; }
+.trust-token-name small { color: #84848c; font-size: 10px; font-weight: 500; }
+.trust-token-market-price { display: grid; gap: 4px; justify-items: end; color: #202027; font-size: 12px; }
+.trust-token-market-price small { color: #84848c; font-size: 9px; font-weight: 500; }
+.trust-token-market-price small.is-positive { color: #17865c; }
+.trust-token-market-price small.is-negative { color: #cb5264; }
+.trust-token-initials { color: #155bbb; background: #eaf3ff; font-size: 11px; font-weight: 800; }
+.trust-home-list-note { margin: 8px 0 0; color: #91919a; font-size: 9px; line-height: 1.5; }
+.trust-home-section-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 12px; }
+.trust-home-section-heading > button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 999px;
+  color: #155bbb;
+  background: #eaf3ff;
+  font-size: 10px;
+  font-weight: 700;
+}
+.trust-home-market-link {
+  display: flex;
+  width: 100%;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  margin: 22px 0 8px;
+  padding: 15px;
+  border: 1px solid #e9e8ef;
+  border-radius: 14px;
+  color: #155bbb;
+  background: #f7fbff;
+  text-align: left;
+}
+.trust-home-market-link > span { display: grid; grid-template-columns: 30px minmax(0, 1fr); align-items: center; gap: 3px 9px; }
+.trust-home-market-link > span > svg { grid-row: span 2; font-size: 18px; }
+.trust-home-market-link strong { color: #25242b; font-size: 13px; }
+.trust-home-market-link small { color: #81818b; font-size: 10px; }
+.nft-home-preview { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.nft-card {
+  display: grid;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid #e9e9ee;
+  border-radius: 13px;
+  color: #202027;
+  background: #fff;
+  text-decoration: none;
+}
+.nft-card-image { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; background: #eef4fb; }
+.nft-card-image-empty { display: grid; color: #6b8eb8; font-size: 27px; place-items: center; }
+.nft-card-info { display: grid; min-width: 0; gap: 4px; padding: 9px; }
+.nft-card-info strong,
+.nft-card-info small,
+.nft-card-info > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nft-card-info strong { color: #2b2b32; font-size: 10px; }
+.nft-card-info small { color: #7f7f89; font-size: 9px; }
+.nft-card-info > span { color: #92929b; font-size: 8px; }
+.nft-card.is-compact { grid-template-rows: auto 1fr; }
+.nft-inline-error { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin: 9px 0; padding: 10px; border-radius: 10px; color: #8b4551; background: #fff2f3; font-size: 10px; line-height: 1.5; }
+.nft-inline-error button { flex: 0 0 auto; border: 0; color: #6848ac; background: transparent; font-size: 10px; font-weight: 700; }
+.nft-empty-message { margin: 0; padding: 18px 12px; border-radius: 12px; color: #777780; background: #f8f8fa; font-size: 11px; text-align: center; }
+.nft-network-disclaimer { display: block; margin-top: 10px; color: #92929b; font-size: 9px; line-height: 1.5; }
+.wallet-trust-home-shell .wallet-bottom-nav {
+  border-color: #e9e9ee;
+  background: #fff;
+  box-shadow: 0 -7px 24px #15151b0c;
+}
+.wallet-trust-home-shell .wallet-bottom-nav button { color: #7a7a84; }
+.wallet-trust-home-shell .wallet-bottom-nav button.active { color: #155bbb; }
+.wallet-trust-home-shell .wallet-bottom-nav button svg { font-size: 14px; }
+
+@media (max-width: 760px) {
+  .wallet-trust-home-shell .wallet-main { padding: 15px 17px 100px; }
+  .wallet-trust-home-shell .wallet-topbar { margin-bottom: 18px; }
+  .trust-home-promo { margin-bottom: 27px; }
+  .trust-home-actions { gap: 7px; }
+  .trust-home-actions button { gap: 7px; font-size: 10px; }
+  .trust-home-actions button > span { height: 66px; border-radius: 16px; }
+  .wallet-trust-home-shell .wallet-bottom-nav {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0;
+    padding-right: 4px;
+    padding-left: 4px;
+  }
+  .wallet-trust-home-shell .wallet-bottom-nav button { font-size: 8px; }
+}
+
+.wallet-asset-detail-shell.wallet-asset-detail-shell {
+  color: #172d50;
+  background: #f3f6fc;
+}
+.wallet-asset-detail-shell .wallet-main {
+  width: min(100%, 860px);
+  max-width: 860px;
+  min-height: 100vh;
+  padding: 20px clamp(18px, 4vw, 42px) 132px;
+  background: #f3f6fc;
+}
+.wallet-asset-detail-shell .asset-detail-topbar {
+  position: sticky;
+  z-index: 20;
+  top: 0;
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  align-items: center;
+  min-height: 64px;
+  margin: -20px calc(clamp(18px, 4vw, 42px) * -1) 18px;
+  padding: 12px clamp(18px, 4vw, 42px);
+  border-bottom: 1px solid #dfe7f1;
+  color: #172d50;
+  background: rgb(243 246 252 / 96%);
+  backdrop-filter: blur(14px);
+}
+.wallet-asset-detail-shell .asset-detail-back,
+.wallet-asset-detail-shell .asset-detail-favorite {
+  display: grid;
+  width: 38px;
+  height: 38px;
+  justify-self: start;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  color: #172d50;
+  background: #e7eef8;
+  place-items: center;
+}
+.wallet-asset-detail-shell .asset-detail-favorite {
+  justify-self: end;
+  color: #155bbb;
+  font-size: 18px;
+}
+.asset-detail-favorite[aria-pressed="true"] { color: #e9a629; }
+.asset-detail-topbar-title { display: grid; justify-items: center; gap: 2px; }
+.asset-detail-topbar-title strong { color: #172d50; font-size: 15px; }
+.asset-detail-topbar-title small { color: #697993; font-size: 11px; }
+.wallet-asset-detail-shell .wallet-topbar h1 { color: #172d50; }
+.asset-detail-page { width: min(100%, 700px); margin: 0 auto; padding-bottom: 12px; }
+.asset-detail-overview { display: grid; justify-items: center; padding: 12px 0 25px; text-align: center; }
+.asset-detail-identity { display: flex; align-items: center; gap: 11px; margin-bottom: 17px; text-align: left; }
+.asset-detail-identity > img,
+.asset-detail-identity > .asset-logo,
+.asset-detail-initials {
+  display: grid;
+  width: 45px;
+  height: 45px;
+  flex: 0 0 45px;
+  border-radius: 50%;
+  object-fit: contain;
+  place-items: center;
+}
+.asset-detail-initials { color: #155bbb; background: #eaf3ff; font-size: 13px; font-weight: 800; }
+.asset-detail-identity h2 { margin: 0 0 3px; color: #172d50; font: 700 17px Manrope, sans-serif; }
+.asset-detail-identity p { margin: 0; color: #697993; font-size: 11px; }
+.asset-detail-price { color: #122a51; font: 800 clamp(28px, 8vw, 38px) Manrope, sans-serif; letter-spacing: -1px; }
+.asset-detail-change { margin: 8px 0 0; color: #697993; font-size: 12px; font-weight: 600; }
+.asset-detail-change.is-positive { color: #14825e; }
+.asset-detail-change.is-negative { color: #cb5264; }
+.asset-detail-network-note { margin: 7px 0 0; color: #697993; font-size: 11px; }
+.asset-detail-chart-section { padding: 16px 18px 14px; border-radius: 19px; color: #dce8f8; background: #0b1c36; box-shadow: 0 12px 28px #0e34771a; }
+.asset-detail-range-picker { display: flex; justify-content: space-between; gap: 3px; margin-bottom: 10px; }
+.asset-detail-range-picker button {
+  min-width: 37px;
+  padding: 7px 8px;
+  border: 0;
+  border-radius: 999px;
+  color: #9db1cb;
+  background: transparent;
+  font-size: 10px;
+  font-weight: 700;
+}
+.asset-detail-range-picker button.active { color: #fff; background: #1768c4; }
+.asset-detail-range-picker button:disabled { color: #60738f; cursor: not-allowed; }
+.asset-detail-range-picker button.active:disabled { color: #fff; background: #4c6e99; }
+.asset-detail-chart { display: block; width: 100%; height: auto; min-height: 190px; overflow: visible; }
+.asset-detail-chart-empty {
+  display: grid;
+  min-height: 190px;
+  padding: 25px;
+  border-radius: 12px;
+  color: #a9bed9;
+  background: repeating-linear-gradient(to bottom, transparent 0, transparent 47px, #ffffff12 48px);
+  font-size: 12px;
+  text-align: center;
+  place-items: center;
+}
+.asset-detail-chart-labels { display: flex; justify-content: space-between; color: #b8c8dd; font-size: 10px; }
+.asset-detail-source { display: block; margin-top: 8px; color: #839ab7; font-size: 9px; text-align: right; }
+.asset-detail-status { margin: 8px 0; color: #b8c8dd; font-size: 11px; }
+.asset-detail-status.is-error { color: #ffb8bd; }
+.asset-detail-balance {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 10px;
+  padding: 17px 0;
+  border-top: 1px solid #dfe7f1;
+  border-bottom: 1px solid #dfe7f1;
+}
+.asset-detail-balance h3 { margin: 0 0 5px; color: #28415f; font-size: 13px; }
+.asset-detail-balance > div > span,
+.asset-detail-balance > strong { color: #172d50; font-size: 13px; font-weight: 700; }
+.asset-detail-balance > strong { text-align: right; }
+.asset-detail-balance .asset-detail-test-balance {
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: center;
+  gap: 7px;
+  margin: 3px 0 0;
+  color: #777780;
+  font-size: 10px;
+}
+.asset-detail-test-balance .asset-logo { width: 20px; height: 20px; flex-basis: 20px; font-size: 13px; }
+.asset-detail-test-balance strong { margin-left: auto; color: #28415f; font-size: 10px; }
+.asset-detail-actions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; padding: 21px 0 24px; }
+.asset-detail-actions button { display: grid; justify-items: center; gap: 8px; border: 0; color: #28415f; background: transparent; font-size: 11px; font-weight: 700; }
+.asset-detail-actions button > span { display: grid; width: 58px; height: 54px; border-radius: 17px; color: #155bbb; background: #eaf3ff; font-size: 18px; place-items: center; }
+.asset-detail-actions button:disabled { color: #aaaab1; cursor: not-allowed; }
+.asset-detail-actions button:disabled > span { color: #aaaab1; background: #f4f4f6; }
+.asset-detail-section { padding: 19px 0; border-top: 1px solid #dfe7f1; }
+.asset-detail-section-heading { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 12px; }
+.asset-detail-section-heading h3 { margin: 0; color: #172d50; font: 700 15px Manrope, sans-serif; }
+.asset-detail-section-heading > span { color: #697993; font-size: 10px; }
+.asset-detail-section-heading > button { border: 0; color: #155bbb; background: none; font-size: 10px; font-weight: 700; }
+.asset-detail-section > p { margin: 0; color: #526984; font-size: 12px; line-height: 1.65; overflow-wrap: anywhere; }
+.asset-detail-metrics { display: grid; gap: 0; margin: 0; }
+.asset-detail-metrics > div { display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; padding: 11px 0; border-bottom: 1px solid #e8eef6; }
+.asset-detail-metrics dt { color: #697993; font-size: 11px; }
+.asset-detail-metrics dd { max-width: 62%; margin: 0; color: #28415f; font-size: 11px; font-weight: 700; text-align: right; overflow-wrap: anywhere; }
+.asset-detail-section .asset-detail-disclaimer { margin-top: 10px; color: #8190a7; font-size: 10px; }
+.asset-detail-history-note { padding: 12px; border-radius: 11px; color: #526984; background: #edf3fa; font-size: 11px; }
+.asset-detail-history-note p { margin: 0 0 7px; }
+.asset-detail-history-note a { display: inline-flex; align-items: center; gap: 6px; color: #155bbb; font-weight: 700; }
+.asset-detail-transfer-list { display: grid; }
+.asset-detail-transfer-list > a { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto 12px; align-items: center; gap: 9px; min-height: 59px; border-bottom: 1px solid #e8eef6; color: #28415f; text-decoration: none; }
+.asset-transfer-direction { display: grid; width: 31px; height: 31px; border-radius: 50%; color: #247b57; background: #e9f7f0; place-items: center; }
+.asset-transfer-direction.sent { color: #b14c5d; background: #fff0f1; }
+.asset-detail-transfer-list > a > span:nth-child(2) { display: grid; gap: 4px; }
+.asset-detail-transfer-list > a > span:nth-child(2) strong { font-size: 11px; }
+.asset-detail-transfer-list > a > span:nth-child(2) small { color: #8b8b94; font-size: 9px; }
+.asset-detail-transfer-list > a > strong { font-size: 10px; }
+.asset-detail-transfer-list > a > svg { color: #9999a2; font-size: 9px; }
+.asset-detail-history-more { justify-self: center; margin-top: 12px; padding: 8px 12px; border: 0; border-radius: 999px; color: #155bbb; background: #eaf3ff; font-size: 10px; font-weight: 700; }
+.asset-detail-history-error { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px; border-radius: 10px; color: #8b4551; background: #fff2f3; font-size: 10px; line-height: 1.5; }
+.asset-detail-history-error button { flex: 0 0 auto; border: 0; color: #155bbb; background: transparent; font-size: 10px; font-weight: 700; }
+.asset-detail-activity-source { display: block; margin-top: 9px; color: #8190a7; font-size: 9px; }
+.asset-detail-links { display: flex; flex-wrap: wrap; gap: 8px; }
+.asset-detail-links a,
+.asset-detail-links > span { display: inline-flex; align-items: center; gap: 7px; padding: 9px 11px; border-radius: 999px; color: #155bbb; background: #eaf3ff; font-size: 10px; font-weight: 700; text-decoration: none; }
+.asset-detail-links a svg { font-size: 9px; }
+.asset-detail-links > span { color: #888891; background: #f7f7f9; font-weight: 500; }
+.asset-detail-fixed-actions {
+  position: fixed;
+  z-index: 30;
+  bottom: 0;
+  left: calc(50% + 130px);
+  display: grid;
+  width: min(100%, 700px);
+  grid-template-columns: 1fr 1fr;
+  gap: 11px;
+  padding: 13px 22px max(13px, env(safe-area-inset-bottom));
+  border-top: 1px solid #ededf1;
+  background: rgb(255 255 255 / 96%);
+  box-shadow: 0 -7px 25px #2020270a;
+  transform: translateX(-50%);
+  backdrop-filter: blur(14px);
+}
+.asset-detail-fixed-actions button { min-height: 45px; border: 1px solid #155bbb; border-radius: 13px; color: #fff; background: #155bbb; font-size: 12px; font-weight: 800; }
+.asset-detail-fixed-actions button + button { color: #155bbb; background: #fff; }
+.asset-detail-fixed-actions button:disabled { border-color: #e2e2e7; color: #aaaab1; background: #f4f4f6; cursor: not-allowed; }
+
+@media (max-width: 760px) {
+  .wallet-asset-detail-shell .wallet-main { padding: 15px 17px 116px; }
+  .wallet-asset-detail-shell .asset-detail-topbar {
+    margin: -15px -17px 13px;
+    padding: 10px 17px;
+  }
+  .asset-detail-overview { padding-top: 7px; }
+  .asset-detail-chart-section { margin: 0 -2px; }
+  .asset-detail-chart { min-height: 170px; }
+  .asset-detail-chart-empty { min-height: 170px; }
+  .asset-detail-range-picker { gap: 0; }
+  .asset-detail-range-picker button { min-width: 34px; padding-right: 5px; padding-left: 5px; font-size: 9px; }
+  .asset-detail-fixed-actions { left: 50%; width: 100%; padding-right: 17px; padding-left: 17px; }
+}
+
+.wallet-nft-shell.wallet-nft-shell {
+  color: #202027;
+  background: #fff;
+}
+.wallet-nft-shell .wallet-main {
+  width: min(100%, 860px);
+  max-width: 860px;
+  min-height: 100vh;
+  padding: 20px clamp(18px, 4vw, 42px) 48px;
+  background: #fff;
+}
+.wallet-nft-shell .wallet-topbar { margin-bottom: 20px; padding-bottom: 14px; border-bottom: 1px solid #ededf1; }
+.wallet-nft-shell .wallet-topbar h1 { color: #202027; }
+.wallet-nft-shell .wallet-route-back { color: #34343b; background: #f3f3f6; }
+.wallet-nft-shell .account-chip { border-color: #e8e8ec; color: #35353b; background: #f7f7f9; }
+.wallet-nft-shell .wallet-bottom-nav { border-color: #e9e9ee; background: #fff; box-shadow: 0 -7px 24px #15151b0c; }
+.wallet-nft-shell .wallet-bottom-nav button { color: #7a7a84; }
+.wallet-nft-shell .wallet-bottom-nav button.active { color: #155bbb; }
+.wallet-view-nfts { width: min(100%, 700px); margin: 0 auto; padding: 3px 0 28px; }
+.nft-gallery-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 17px; }
+.nft-gallery-heading p { margin: 0; color: #777780; font-size: 11px; }
+.nft-gallery-heading > span { flex: 0 0 auto; color: #155bbb; font-size: 11px; font-weight: 800; }
+.nft-search { display: flex; align-items: center; gap: 10px; min-height: 48px; margin-bottom: 20px; padding: 0 15px; border: 1px solid #ececf0; border-radius: 999px; color: #85858e; background: #f8f8fa; }
+.nft-search input { width: 100%; min-width: 0; border: 0; outline: 0; color: #292930; background: transparent; font-size: 13px; }
+.nft-search input::placeholder { color: #9898a1; }
+.nft-collection { margin: 20px 0 25px; }
+.nft-collection-heading { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 12px; }
+.nft-collection-heading h2 { overflow: hidden; margin: 0; color: #27272e; font: 700 15px Manrope, sans-serif; text-overflow: ellipsis; white-space: nowrap; }
+.nft-collection-heading span { flex: 0 0 auto; color: #85858e; font-size: 10px; }
+.nft-gallery-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.nft-gallery-grid .nft-card { box-shadow: 0 4px 15px #2020270a; }
+.nft-gallery-grid .nft-card-info { min-height: 58px; }
+.nft-gallery-empty { margin: 0; padding: 38px 20px; border-radius: 14px; color: #777780; background: #f8f8fa; font-size: 12px; line-height: 1.6; text-align: center; }
+.nft-load-more { display: block; min-width: 175px; margin: 18px auto; padding: 11px 16px; border: 0; border-radius: 999px; color: #fff; background: #155bbb; font-size: 11px; font-weight: 800; }
+.nft-load-more:disabled { opacity: .65; cursor: wait; }
+
+@media (max-width: 760px) {
+  .wallet-nft-shell .wallet-main { padding: 15px 17px 100px; }
+  .wallet-view-nfts { padding-top: 2px; }
+  .nft-gallery-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .nft-collection-heading { align-items: flex-start; flex-direction: column; gap: 5px; }
+  .nft-gallery-heading p { max-width: 72%; line-height: 1.5; }
+  .nft-home-preview { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; }
+  .nft-home-preview .nft-card-info { padding: 7px; }
+  .home-market-token-row { grid-template-columns: 42px minmax(0, 1fr) minmax(76px, auto); gap: 8px; }
+  .home-market-token-row .trust-token-icon { width: 38px; height: 38px; }
+  .home-market-token-row .trust-token-name { font-size: 12px; }
+  .home-market-token-row .trust-token-name small { max-width: 100%; font-size: 9px; }
+  .trust-token-market-price { font-size: 10px; }
+  .trust-token-market-price small { font-size: 8px; }
+}
+
+.wallet-trust-home-shell,
+.wallet-asset-detail-shell,
+.wallet-nft-shell {
+  --clayde-background: #0c0e14;
+  --clayde-topbar: #11131b;
+  --clayde-surface: #151720;
+  --clayde-raised: #191a24;
+  --clayde-border: #292b36;
+  --clayde-text: #f2efff;
+  --clayde-muted: #aaa4bd;
+  --clayde-purple: #9c87ff;
+  --clayde-purple-soft: #30284a;
+  --clayde-burgundy: #46202d;
+  --clayde-burgundy-text: #ffc5cc;
+}
+
+.wallet-trust-home-shell.wallet-trust-home-shell,
+.wallet-asset-detail-shell.wallet-asset-detail-shell,
+.wallet-nft-shell.wallet-nft-shell {
+  color: var(--clayde-text);
+  background: var(--clayde-background);
+}
+
+.wallet-trust-home-shell .wallet-main,
+.wallet-asset-detail-shell .wallet-main,
+.wallet-nft-shell .wallet-main {
+  color: var(--clayde-text);
+  background: var(--clayde-background);
+}
+
+.wallet-trust-home-shell .wallet-topbar h1,
+.wallet-nft-shell .wallet-topbar h1,
+.wallet-asset-detail-shell .asset-detail-topbar-title strong {
+  color: var(--clayde-text);
+}
+
+.wallet-trust-home-shell .account-chip,
+.wallet-nft-shell .account-chip {
+  border-color: var(--clayde-border);
+  color: #ded8f2;
+  background: var(--clayde-topbar);
+}
+
+.wallet-trust-home-shell .wallet-route-back,
+.wallet-nft-shell .wallet-route-back {
+  color: #ded8f2;
+  background: #20212b;
+}
+
+.wallet-trust-home-shell .trust-home-promo,
+.wallet-trust-home-shell .trust-home-market-link,
+.wallet-trust-home-shell .nft-card,
+.wallet-nft-shell .nft-card,
+.wallet-asset-detail-shell .asset-detail-history-note {
+  border-color: var(--clayde-border);
+  color: var(--clayde-text);
+  background: var(--clayde-surface);
+}
+
+.wallet-trust-home-shell .trust-home-promo strong,
+.wallet-trust-home-shell .trust-home-market-link strong,
+.wallet-trust-home-shell .trust-home-balance strong,
+.wallet-trust-home-shell .trust-home-asset-list h2,
+.wallet-trust-home-shell .trust-home-section-heading h2,
+.wallet-trust-home-shell .trust-token-name,
+.wallet-trust-home-shell .trust-token-market-price {
+  color: var(--clayde-text);
+}
+
+.wallet-trust-home-shell .trust-home-promo small,
+.wallet-trust-home-shell .trust-home-eyebrow,
+.wallet-trust-home-shell .trust-home-balance small,
+.wallet-trust-home-shell .trust-token-name small,
+.wallet-trust-home-shell .trust-token-market-price small,
+.wallet-trust-home-shell .trust-home-list-note,
+.wallet-trust-home-shell .nft-network-disclaimer,
+.wallet-nft-shell .nft-gallery-heading p,
+.wallet-nft-shell .nft-collection-heading span {
+  color: var(--clayde-muted);
+}
+
+.wallet-trust-home-shell .trust-home-promo-icon,
+.wallet-trust-home-shell .trust-home-section-heading > button,
+.wallet-trust-home-shell .asset-detail-history-more,
+.wallet-nft-shell .nft-load-more {
+  color: #e4dcff;
+  background: var(--clayde-purple-soft);
+}
+
+.wallet-trust-home-shell .trust-home-promo > button,
+.wallet-trust-home-shell .trust-home-actions button > span {
+  color: #e6e1f3;
+  background: var(--clayde-raised);
+}
+
+.wallet-trust-home-shell .trust-home-actions button {
+  color: #e6e1f3;
+}
+
+.wallet-trust-home-shell .trust-home-actions button:nth-child(3) > span,
+.wallet-trust-home-shell .nft-load-more,
+.wallet-nft-shell .nft-load-more {
+  color: #fff;
+  background: linear-gradient(135deg, #6747c7, #9c72ed);
+}
+
+.wallet-trust-home-shell .trust-home-market-link,
+.wallet-trust-home-shell .trust-home-market-link > span > svg {
+  color: #c9b8ff;
+}
+
+.wallet-trust-home-shell .trust-home-actions button:hover > span {
+  background: #2b2540;
+}
+
+.wallet-trust-home-shell .trust-token-row {
+  border-bottom-color: var(--clayde-border);
+  color: var(--clayde-text);
+}
+
+.wallet-trust-home-shell .trust-token-row.is-selected {
+  background: linear-gradient(90deg, #211d30, transparent 85%);
+}
+
+.wallet-trust-home-shell .trust-token-icon.eth-symbol {
+  color: #d7d0ed;
+  background: transparent;
+}
+
+.wallet-trust-home-shell .trust-token-initials,
+.wallet-trust-home-shell .nft-card-image-empty {
+  color: #ded4ff;
+  background: #29223e;
+}
+
+.wallet-trust-home-shell .nft-card-image,
+.wallet-nft-shell .nft-card-image {
+  background-color: var(--clayde-topbar);
+}
+
+.wallet-trust-home-shell .nft-card-info strong,
+.wallet-nft-shell .nft-card-info strong {
+  color: var(--clayde-text);
+}
+
+.wallet-trust-home-shell .nft-card-info small,
+.wallet-trust-home-shell .nft-card-info > span,
+.wallet-nft-shell .nft-card-info small,
+.wallet-nft-shell .nft-card-info > span {
+  color: var(--clayde-muted);
+}
+
+.wallet-trust-home-shell .nft-inline-error,
+.wallet-market-shell .market-status.is-stale {
+  border: 1px solid #663543;
+  color: var(--clayde-burgundy-text);
+  background: var(--clayde-burgundy);
+}
+
+.wallet-trust-home-shell .nft-inline-error button {
+  color: #e3c9ff;
+}
+
+.wallet-trust-home-shell .nft-empty-message,
+.wallet-nft-shell .nft-gallery-empty {
+  color: var(--clayde-muted);
+  background: var(--clayde-surface);
+}
+
+.wallet-trust-home-shell .wallet-bottom-nav,
+.wallet-nft-shell .wallet-bottom-nav {
+  border-color: var(--clayde-border);
+  background: var(--clayde-topbar);
+  box-shadow: 0 -7px 24px #0005;
+}
+
+.wallet-trust-home-shell .wallet-bottom-nav button,
+.wallet-nft-shell .wallet-bottom-nav button {
+  color: #aaa4bd;
+}
+
+.wallet-trust-home-shell .wallet-bottom-nav button.active,
+.wallet-nft-shell .wallet-bottom-nav button.active {
+  color: var(--clayde-purple);
+}
+
+.wallet-asset-detail-shell .asset-detail-topbar {
+  border-color: var(--clayde-border);
+  color: var(--clayde-text);
+  background: rgb(17 19 27 / 96%);
+}
+
+.wallet-asset-detail-shell .asset-detail-back,
+.wallet-asset-detail-shell .asset-detail-favorite {
+  color: #ded8f2;
+  background: #20212b;
+}
+
+.wallet-asset-detail-shell .asset-detail-favorite,
+.wallet-asset-detail-shell .asset-detail-favorite[aria-pressed="true"] {
+  color: var(--clayde-purple);
+}
+
+.wallet-asset-detail-shell .asset-detail-topbar-title small,
+.wallet-asset-detail-shell .asset-detail-identity p,
+.wallet-asset-detail-shell .asset-detail-change,
+.wallet-asset-detail-shell .asset-detail-network-note,
+.wallet-asset-detail-shell .asset-detail-test-balance {
+  color: var(--clayde-muted);
+}
+
+.wallet-asset-detail-shell .asset-detail-identity h2,
+.wallet-asset-detail-shell .asset-detail-price,
+.wallet-asset-detail-shell .asset-detail-balance h3,
+.wallet-asset-detail-shell .asset-detail-balance > div > span,
+.wallet-asset-detail-shell .asset-detail-balance > strong,
+.wallet-asset-detail-shell .asset-detail-section-heading h3,
+.wallet-asset-detail-shell .asset-detail-metrics dd {
+  color: var(--clayde-text);
+}
+
+.wallet-asset-detail-shell .asset-detail-chart-section {
+  border: 1px solid #263756;
+  color: #e2e8fa;
+  background: #09172d;
+  box-shadow: 0 14px 34px #05030b70;
+}
+
+.wallet-asset-detail-shell .asset-detail-range-picker button {
+  color: #b7aecf;
+}
+
+.wallet-asset-detail-shell .asset-detail-range-picker button.active {
+  color: #fff;
+  background: #7658d6;
+}
+
+.wallet-asset-detail-shell .asset-detail-range-picker button:disabled {
+  color: #68637a;
+}
+
+.wallet-asset-detail-shell .asset-detail-range-picker button.active:disabled {
+  color: #fff;
+  background: #51416f;
+}
+
+.wallet-asset-detail-shell .asset-detail-chart-empty {
+  color: #b8b2ca;
+  background: repeating-linear-gradient(to bottom, transparent 0, transparent 47px, #ffffff12 48px);
+}
+
+.wallet-asset-detail-shell .asset-detail-chart-labels,
+.wallet-asset-detail-shell .asset-detail-status,
+.wallet-asset-detail-shell .asset-detail-source,
+.wallet-asset-detail-shell .asset-detail-section-heading > span,
+.wallet-asset-detail-shell .asset-detail-metrics dt,
+.wallet-asset-detail-shell .asset-detail-section .asset-detail-disclaimer,
+.wallet-asset-detail-shell .asset-detail-activity-source {
+  color: var(--clayde-muted);
+}
+
+.wallet-asset-detail-shell .asset-detail-status.is-error,
+.wallet-asset-detail-shell .asset-detail-change.is-negative {
+  color: #ff8997;
+}
+
+.wallet-asset-detail-shell .asset-detail-balance,
+.wallet-asset-detail-shell .asset-detail-section {
+  border-color: var(--clayde-border);
+}
+
+.wallet-asset-detail-shell .asset-detail-actions button {
+  color: #e2dcef;
+}
+
+.wallet-asset-detail-shell .asset-detail-actions button > span {
+  color: #d8caff;
+  background: #29223e;
+}
+
+.wallet-asset-detail-shell .asset-detail-section-heading > button,
+.wallet-asset-detail-shell .asset-detail-history-note a,
+.wallet-asset-detail-shell .asset-detail-history-more,
+.wallet-asset-detail-shell .asset-detail-history-error button,
+.wallet-asset-detail-shell .asset-detail-links a,
+.wallet-asset-detail-shell .asset-detail-links > span {
+  color: #c9b8ff;
+}
+
+.wallet-asset-detail-shell .asset-detail-section > p,
+.wallet-asset-detail-shell .asset-detail-history-note,
+.wallet-asset-detail-shell .asset-detail-transfer-list > a {
+  color: #c3bfd0;
+}
+
+.wallet-asset-detail-shell .asset-detail-history-note,
+.wallet-asset-detail-shell .asset-detail-history-more,
+.wallet-asset-detail-shell .asset-detail-links a,
+.wallet-asset-detail-shell .asset-detail-links > span {
+  background: #1d1b2b;
+}
+
+.wallet-asset-detail-shell .asset-detail-metrics > div,
+.wallet-asset-detail-shell .asset-detail-transfer-list > a {
+  border-color: var(--clayde-border);
+}
+
+.wallet-asset-detail-shell .asset-detail-transfer-list > a > span:nth-child(2) small,
+.wallet-asset-detail-shell .asset-detail-transfer-list > a > svg {
+  color: #a29bb4;
+}
+
+.wallet-asset-detail-shell .asset-transfer-direction.sent,
+.wallet-asset-detail-shell .asset-detail-history-error {
+  border-color: #663543;
+  color: var(--clayde-burgundy-text);
+  background: var(--clayde-burgundy);
+}
+
+.wallet-asset-detail-shell .asset-detail-fixed-actions {
+  border-color: var(--clayde-border);
+  background: rgb(12 14 20 / 96%);
+  box-shadow: 0 -7px 25px #0008;
+}
+
+.wallet-asset-detail-shell .asset-detail-fixed-actions button {
+  border-color: #7658d6;
+  color: #fff;
+  background: linear-gradient(135deg, #6747c7, #8b67df);
+}
+
+.wallet-asset-detail-shell .asset-detail-fixed-actions button + button {
+  border-color: #403652;
+  color: #d5c8ff;
+  background: #1b1927;
+}
+
+.wallet-asset-detail-shell .asset-detail-fixed-actions button:disabled {
+  border-color: var(--clayde-border);
+  color: #777383;
+  background: #191a24;
+}
+
+.wallet-nft-shell .wallet-topbar {
+  border-color: var(--clayde-border);
+}
+
+.wallet-nft-shell .wallet-view-nfts,
+.wallet-nft-shell .nft-collection-heading h2 {
+  color: var(--clayde-text);
+}
+
+.wallet-nft-shell .nft-gallery-heading > span {
+  color: var(--clayde-purple);
+}
+
+.wallet-nft-shell .nft-search {
+  border-color: var(--clayde-border);
+  color: var(--clayde-muted);
+  background: var(--clayde-surface);
+}
+
+.wallet-nft-shell .nft-search input {
+  color: var(--clayde-text);
+}
+
+.wallet-nft-shell .nft-search input::placeholder {
+  color: #898397;
+}
+
+.wallet-nft-shell .nft-collection-heading span {
+  color: var(--clayde-muted);
+}
+
+.wallet-market-shell .market-status.is-stale button {
+  color: #fff;
+  background: #7658d6;
+}
+
+.wallet-shell .history-warning {
+  color: #ffc5cc;
+  background: #46202d;
+}
+
+.wallet-shell .brand-mark {
+  background: linear-gradient(140deg, #6747c7, #9c72ed);
+}
+
+.wallet-access-shell .welcome-import .welcome-action-icon {
+  color: #ffc5d4;
+  background: #46202d;
+}
+
+.wallet-access-shell .welcome-import .welcome-arrow {
+  color: #ffc5d4;
+}
+
+.access-kicker,
+.welcome-card h1 span,
+.welcome-arrow,
+.welcome-saved-link,
+.access-text-link,
+.welcome-privacy svg,
+.access-security svg {
+  color: #b39cff;
+}
+
+.welcome-brand-orbit,
+.wallet-add-overlay .welcome-brand-orbit {
+  border-color: #9c87ffb0;
+}
+
+.welcome-action-icon {
+  color: #d5c8ff;
+  background: #7658d632;
+}
+
+.welcome-action:hover,
+.access-back:hover {
+  border-color: #9c87ff77;
+}
+
+.access-form input:focus,
+.access-form select:focus,
+.access-form textarea:focus {
+  border-color: #9c87ff;
+  box-shadow: 0 0 0 3px #9c87ff22;
+}
+
+.access-primary {
+  background: linear-gradient(105deg, #6747c7, #9c72ed);
+}
+
+:root {
+  --wallet-ink: #17213d;
+  --wallet-muted: #78819b;
+  --wallet-navy: #14244b;
+  --wallet-purple: #7a68df;
+  --wallet-lavender: #f0edff;
+  --wallet-border: #e5e8f1;
+  --wallet-surface: #fff;
+  --wallet-page: #f8f9fd;
+}
+
+.wallet-shell.wallet-shell {
+  color: var(--wallet-ink);
+  background: var(--wallet-page);
+}
+
+.wallet-shell .wallet-main {
+  background: var(--wallet-page);
+}
+
+.wallet-shell .wallet-sidebar {
+  border-color: var(--wallet-border);
+  color: var(--wallet-ink);
+  background: var(--wallet-surface);
+}
+
+.wallet-shell .wallet-brand,
+.wallet-shell .wallet-topbar h1,
+.wallet-shell .wallet-unlock h2,
+.wallet-shell .history-heading h2,
+.wallet-shell .settings-card h2 {
+  color: var(--wallet-navy);
+}
+
+.wallet-shell .wallet-brand small,
+.wallet-shell .wallet-network,
+.wallet-shell .wallet-mode,
+.wallet-shell .wallet-unlock > p {
+  color: var(--wallet-muted);
+}
+
+.wallet-shell .wallet-nav button,
+.wallet-shell .wallet-nav a {
+  color: #64708c;
+}
+
+.wallet-shell .wallet-nav button:hover,
+.wallet-shell .wallet-nav button.active,
+.wallet-shell .wallet-nav a:hover,
+.wallet-shell .wallet-nav a.active {
+  color: #584ab8;
+  background: var(--wallet-lavender);
+  box-shadow: inset 2px 0 var(--wallet-purple);
+}
+
+.wallet-shell .wallet-sidebar-footer > a,
+.wallet-shell .wallet-sidebar-footer > button {
+  border-color: var(--wallet-border);
+  color: #66708a;
+}
+
+.wallet-shell .wallet-topbar h1 { color: var(--wallet-navy); }
+
+.wallet-shell .account-chip,
+.wallet-shell .network-chip {
+  border-color: var(--wallet-border);
+  color: #384663;
+  background: #fff;
+}
+
+.wallet-shell .wallet-bottom-nav {
+  border-color: var(--wallet-border);
+  background: #fffffff2;
+  box-shadow: 0 -7px 24px #17213d0d;
+  backdrop-filter: blur(14px);
+}
+
+.wallet-shell .wallet-bottom-nav button { color: #747d95; }
+.wallet-shell .wallet-bottom-nav button.active { color: var(--wallet-purple); }
+
+.wallet-shell .wallet-hero,
+.wallet-shell .asset-card,
+.wallet-shell .history-panel,
+.wallet-shell .send-card,
+.wallet-shell .receive-card,
+.wallet-shell .settings-card {
+  border-color: var(--wallet-border);
+  color: var(--wallet-ink);
+  background: #fff;
+  box-shadow: 0 8px 26px #14244b0a;
+}
+
+.wallet-shell .wallet-hero-copy > span,
+.wallet-shell .asset-picker-kicker,
+.wallet-shell .eyebrow {
+  color: var(--wallet-purple);
+}
+
+.wallet-shell .wallet-hero h2,
+.wallet-shell .asset-picker h2,
+.wallet-shell .asset-history-note h2,
+.wallet-shell .asset-meta,
+.wallet-shell .asset-card > strong,
+.wallet-shell .asset-balance-row > strong,
+.wallet-shell .history-heading h2,
+.wallet-shell .receive-card h2,
+.wallet-shell .settings-card h2,
+.wallet-shell .section-intro h2 {
+  color: var(--wallet-navy);
+}
+
+.wallet-shell .wallet-hero p,
+.wallet-shell .asset-picker > p,
+.wallet-shell .asset-picker-note,
+.wallet-shell .asset-history-note p,
+.wallet-shell .asset-meta small,
+.wallet-shell .asset-card > strong small,
+.wallet-shell .settings-card p,
+.wallet-shell .receive-card p {
+  color: var(--wallet-muted);
+}
+
+.wallet-shell .asset-choice {
+  border-color: var(--wallet-border);
+  color: var(--wallet-navy);
+  background: #fff;
+}
+
+.wallet-shell .asset-choice:hover,
+.wallet-shell .asset-choice:focus-visible {
+  border-color: #b7adf0;
+  background: #f7f5ff;
+}
+
+.wallet-shell .asset-choice small { color: var(--wallet-muted); }
+
+.wallet-shell .send-form label,
+.wallet-shell .section-intro h2 {
+  color: var(--wallet-navy);
+}
+
+.wallet-shell .send-form input,
+.wallet-shell .send-form textarea,
+.wallet-shell .send-form select {
+  border-color: var(--wallet-border);
+  color: var(--wallet-ink);
+  background: #fff;
+}
+
+.wallet-shell .send-form input::placeholder,
+.wallet-shell .send-form textarea::placeholder {
+  color: #929ab0;
+}
+
+.wallet-shell .send-form input:focus,
+.wallet-shell .send-form textarea:focus,
+.wallet-shell .send-form select:focus {
+  border-color: #a194ef;
+  box-shadow: 0 0 0 3px #8f7cf21c;
+}
+
+.wallet-shell .send-form small,
+.wallet-shell .minimum-amount,
+.wallet-shell .section-intro p,
+.wallet-shell .receive-network-note {
+  color: var(--wallet-muted);
+}
+
+.wallet-shell .fee-summary {
+  border-color: var(--wallet-border);
+  color: var(--wallet-ink);
+  background: #f7f8fc;
+}
+
+.wallet-shell .fee-summary span,
+.wallet-shell .fee-summary small {
+  color: var(--wallet-muted);
+}
+
+.wallet-shell .fee-summary strong { color: var(--wallet-navy); }
+
+.wallet-shell .send-card .panel-header,
+.wallet-shell .receive-card,
+.wallet-shell .settings-card {
+  color: var(--wallet-ink);
+  background: #fff;
+}
+
+.wallet-shell .receive-address {
+  border-color: #d9deeb;
+  color: #34425f;
+  background: #f8f9fd;
+}
+
+.wallet-shell .receive-icon,
+.wallet-shell .section-icon {
+  color: #6858ca;
+  background: var(--wallet-lavender);
+}
+
+.wallet-shell .settings-card dt { color: var(--wallet-muted); }
+.wallet-shell .settings-card dd { color: var(--wallet-navy); }
+
+.wallet-shell .primary-button,
+.wallet-shell .access-primary {
+  color: #fff;
+  background: linear-gradient(110deg, #6554ce, #9385ed);
+}
+
+.wallet-shell .secondary-button {
+  border-color: #ddd8f4;
+  color: #5549a5;
+  background: #f2efff;
+}
+
+.wallet-trust-home-shell.wallet-trust-home-shell,
+.wallet-trust-home-shell .wallet-main {
+  color: var(--wallet-ink);
+  background: #fff;
+}
+
+.wallet-trust-home-shell .wallet-topbar h1 { color: var(--wallet-navy); }
+.wallet-trust-home-shell .account-chip {
+  border-color: var(--wallet-border);
+  color: #394663;
+  background: #f8f9fd;
+}
+
+.wallet-trust-home-shell .trust-home-promo,
+.wallet-trust-home-shell .trust-home-market-link,
+.wallet-trust-home-shell .nft-card {
+  border-color: var(--wallet-border);
+  color: var(--wallet-navy);
+  background: #fafaff;
+}
+
+.wallet-trust-home-shell .trust-home-promo-icon,
+.wallet-trust-home-shell .trust-home-section-heading > button,
+.wallet-trust-home-shell .trust-home-market-link > span > svg {
+  color: #6d5bd0;
+  background: var(--wallet-lavender);
+}
+
+.wallet-trust-home-shell .trust-home-promo strong,
+.wallet-trust-home-shell .trust-home-market-link strong,
+.wallet-trust-home-shell .trust-home-balance strong,
+.wallet-trust-home-shell .trust-home-asset-list h2,
+.wallet-trust-home-shell .trust-home-section-heading h2,
+.wallet-trust-home-shell .trust-token-name,
+.wallet-trust-home-shell .trust-token-market-price,
+.wallet-trust-home-shell .nft-card-info strong {
+  color: var(--wallet-navy);
+}
+
+.wallet-trust-home-shell .trust-home-promo small,
+.wallet-trust-home-shell .trust-home-eyebrow,
+.wallet-trust-home-shell .trust-home-balance small,
+.wallet-trust-home-shell .trust-token-name small,
+.wallet-trust-home-shell .trust-token-market-price small,
+.wallet-trust-home-shell .trust-home-list-note,
+.wallet-trust-home-shell .nft-network-disclaimer,
+.wallet-trust-home-shell .nft-card-info small,
+.wallet-trust-home-shell .nft-card-info > span {
+  color: var(--wallet-muted);
+}
+
+.wallet-trust-home-shell .trust-home-promo > button,
+.wallet-trust-home-shell .trust-home-actions button > span {
+  color: var(--wallet-navy);
+  background: #f0f1f6;
+}
+
+.wallet-trust-home-shell .trust-home-actions button { color: var(--wallet-navy); }
+.wallet-trust-home-shell .trust-home-actions button:nth-child(3) > span {
+  color: #fff;
+  background: linear-gradient(135deg, #6554ce, #9385ed);
+}
+
+.wallet-trust-home-shell .trust-home-actions button:hover > span {
+  background: #e9e5ff;
+}
+
+.wallet-trust-home-shell .trust-home-market-link {
+  color: #6d5bd0;
+  background: #f8f7ff;
+}
+
+.wallet-trust-home-shell .trust-token-row {
+  border-bottom-color: var(--wallet-border);
+  color: var(--wallet-navy);
+}
+
+.wallet-trust-home-shell .trust-token-row.is-selected {
+  background: linear-gradient(90deg, #f1efff, transparent 90%);
+}
+
+.wallet-trust-home-shell .trust-token-initials,
+.wallet-trust-home-shell .nft-card-image-empty {
+  color: #6656c4;
+  background: #efedff;
+}
+
+.wallet-trust-home-shell .nft-card-image,
+.wallet-nft-shell .nft-card-image {
+  background-color: #f0f2f8;
+}
+
+.wallet-trust-home-shell .nft-inline-error {
+  border: 1px solid #e8cbd3;
+  color: #8d3e56;
+  background: #fff5f7;
+}
+
+.wallet-trust-home-shell .nft-inline-error button { color: #6753c4; }
+.wallet-trust-home-shell .nft-empty-message,
+.wallet-nft-shell .nft-gallery-empty {
+  color: var(--wallet-muted);
+  background: #f6f7fb;
+}
+
+.wallet-trust-home-shell .wallet-bottom-nav,
+.wallet-nft-shell .wallet-bottom-nav {
+  border-color: var(--wallet-border);
+  background: #fffffff2;
+}
+
+.wallet-trust-home-shell .wallet-bottom-nav button.active,
+.wallet-nft-shell .wallet-bottom-nav button.active {
+  color: var(--wallet-purple);
+}
+
+.wallet-asset-detail-shell.wallet-asset-detail-shell,
+.wallet-asset-detail-shell .wallet-main {
+  color: var(--wallet-ink);
+  background: #fff;
+}
+
+.wallet-asset-detail-shell .asset-detail-topbar {
+  border-color: var(--wallet-border);
+  color: var(--wallet-navy);
+  background: rgb(255 255 255 / 96%);
+}
+
+.wallet-asset-detail-shell .asset-detail-back,
+.wallet-asset-detail-shell .asset-detail-favorite {
+  color: var(--wallet-navy);
+  background: #f1f2f7;
+}
+
+.wallet-asset-detail-shell .asset-detail-favorite,
+.wallet-asset-detail-shell .asset-detail-favorite[aria-pressed="true"] {
+  color: var(--wallet-purple);
+}
+
+.wallet-asset-detail-shell .asset-detail-topbar-title strong,
+.wallet-asset-detail-shell .asset-detail-identity h2,
+.wallet-asset-detail-shell .asset-detail-price,
+.wallet-asset-detail-shell .asset-detail-balance h3,
+.wallet-asset-detail-shell .asset-detail-balance > div > span,
+.wallet-asset-detail-shell .asset-detail-balance > strong,
+.wallet-asset-detail-shell .asset-detail-section-heading h3,
+.wallet-asset-detail-shell .asset-detail-metrics dd {
+  color: var(--wallet-navy);
+}
+
+.wallet-asset-detail-shell .asset-detail-topbar-title small,
+.wallet-asset-detail-shell .asset-detail-identity p,
+.wallet-asset-detail-shell .asset-detail-change,
+.wallet-asset-detail-shell .asset-detail-network-note,
+.wallet-asset-detail-shell .asset-detail-test-balance,
+.wallet-asset-detail-shell .asset-detail-chart-labels,
+.wallet-asset-detail-shell .asset-detail-status,
+.wallet-asset-detail-shell .asset-detail-source,
+.wallet-asset-detail-shell .asset-detail-section-heading > span,
+.wallet-asset-detail-shell .asset-detail-metrics dt,
+.wallet-asset-detail-shell .asset-detail-section .asset-detail-disclaimer {
+  color: var(--wallet-muted);
+}
+
+.wallet-asset-detail-shell .asset-detail-chart-section {
+  border: 1px solid #e6e8f2;
+  color: var(--wallet-navy);
+  background: linear-gradient(180deg, #fff, #fafaff);
+  box-shadow: 0 10px 24px #15234b0b;
+}
+
+.wallet-asset-detail-shell .asset-detail-range-picker button { color: #6f7890; }
+.wallet-asset-detail-shell .asset-detail-range-picker button.active {
+  color: #5b4ab3;
+  background: var(--wallet-lavender);
+}
+
+.wallet-asset-detail-shell .asset-detail-range-picker button:disabled {
+  color: #a6acbc;
+}
+
+.wallet-asset-detail-shell .asset-detail-range-picker button.active:disabled {
+  color: #6f68a0;
+  background: #e9e5fa;
+}
+
+.wallet-asset-detail-shell .asset-detail-chart-empty {
+  color: #73809a;
+  background: repeating-linear-gradient(to bottom, transparent 0, transparent 47px, #1d2b4a0d 48px);
+}
+
+.wallet-asset-detail-shell .asset-detail-status.is-error,
+.wallet-asset-detail-shell .asset-detail-change.is-negative {
+  color: #b33d56;
+}
+
+.wallet-asset-detail-shell .asset-detail-change.is-positive { color: #267c61; }
+.wallet-asset-detail-shell .asset-detail-balance,
+.wallet-asset-detail-shell .asset-detail-section,
+.wallet-asset-detail-shell .asset-detail-metrics > div,
+.wallet-asset-detail-shell .asset-detail-transfer-list > a {
+  border-color: var(--wallet-border);
+}
+
+.wallet-asset-detail-shell .asset-detail-actions button { color: var(--wallet-navy); }
+.wallet-asset-detail-shell .asset-detail-actions button > span {
+  color: #6755c5;
+  background: var(--wallet-lavender);
+}
+
+.wallet-asset-detail-shell .asset-detail-section > p,
+.wallet-asset-detail-shell .asset-detail-history-note,
+.wallet-asset-detail-shell .asset-detail-transfer-list > a {
+  color: #46516b;
+}
+
+.wallet-asset-detail-shell .asset-detail-history-note,
+.wallet-asset-detail-shell .asset-detail-history-more,
+.wallet-asset-detail-shell .asset-detail-links a,
+.wallet-asset-detail-shell .asset-detail-links > span {
+  border-color: #e3e1f3;
+  color: #6254b8;
+  background: #f5f3ff;
+}
+
+.wallet-asset-detail-shell .asset-detail-section-heading > button,
+.wallet-asset-detail-shell .asset-detail-history-note a,
+.wallet-asset-detail-shell .asset-detail-history-error button,
+.wallet-asset-detail-shell .asset-detail-links a,
+.wallet-asset-detail-shell .asset-detail-links > span {
+  color: #6554c4;
+}
+
+.wallet-asset-detail-shell .asset-detail-transfer-list > a > span:nth-child(2) small,
+.wallet-asset-detail-shell .asset-detail-transfer-list > a > svg {
+  color: #78819b;
+}
+
+.wallet-asset-detail-shell .asset-transfer-direction.sent,
+.wallet-asset-detail-shell .asset-detail-history-error {
+  border-color: #edd4dc;
+  color: #9c455d;
+  background: #fff4f6;
+}
+
+.wallet-asset-detail-shell .asset-detail-fixed-actions {
+  border-color: var(--wallet-border);
+  background: rgb(255 255 255 / 96%);
+  box-shadow: 0 -7px 25px #14244b12;
+}
+
+.wallet-asset-detail-shell .asset-detail-fixed-actions button {
+  border-color: #7669d4;
+  color: #fff;
+  background: linear-gradient(110deg, #6554ce, #9385ed);
+}
+
+.wallet-asset-detail-shell .asset-detail-fixed-actions button + button {
+  border-color: #25375c;
+  color: #fff;
+  background: linear-gradient(110deg, #18284e, #31436c);
+}
+
+.wallet-asset-detail-shell .asset-detail-fixed-actions button:disabled {
+  border-color: #d9dce6;
+  color: #858ca0;
+  background: #f1f2f6;
+}
+
+.wallet-nft-shell .wallet-main,
+.wallet-nft-shell .wallet-view-nfts {
+  color: var(--wallet-ink);
+  background: #fff;
+}
+
+.wallet-nft-shell .wallet-topbar { border-color: var(--wallet-border); }
+.wallet-nft-shell .wallet-topbar h1,
+.wallet-nft-shell .nft-collection-heading h2 { color: var(--wallet-navy); }
+.wallet-nft-shell .nft-gallery-heading p,
+.wallet-nft-shell .nft-collection-heading span { color: var(--wallet-muted); }
+.wallet-nft-shell .nft-gallery-heading > span { color: var(--wallet-purple); }
+.wallet-nft-shell .nft-search {
+  border-color: var(--wallet-border);
+  color: var(--wallet-muted);
+  background: #f8f9fd;
+}
+.wallet-nft-shell .nft-search input { color: var(--wallet-ink); }
+.wallet-nft-shell .nft-search input::placeholder { color: #929ab0; }
+.wallet-nft-shell .nft-card {
+  border-color: var(--wallet-border);
+  color: var(--wallet-ink);
+  background: #fff;
+}
+.wallet-nft-shell .nft-card-info strong { color: var(--wallet-navy); }
+.wallet-nft-shell .nft-card-info small,
+.wallet-nft-shell .nft-card-info > span { color: var(--wallet-muted); }
+.wallet-nft-shell .nft-load-more {
+  color: #fff;
+  background: linear-gradient(110deg, #6554ce, #9385ed);
+}
+
+.wallet-market-shell {
+  color: var(--wallet-ink);
+  background: var(--wallet-page);
+}
+
+.wallet-market-shell .wallet-main,
+.wallet-market-shell .wallet-topbar h1 {
+  color: var(--wallet-navy);
+  background: var(--wallet-page);
+}
+
+.wallet-market-shell .account-chip {
+  border-color: var(--wallet-border);
+  color: #394663;
+  background: #fff;
+}
+
+.wallet-market-shell .market-explorer {
+  --market-ink: #17213d;
+  --market-muted: #78819b;
+  --market-border: #e5e8f1;
+  border-color: var(--wallet-border);
+  color: var(--wallet-ink);
+  background: #fff;
+  box-shadow: 0 12px 30px #14244b0b;
+}
+
+.wallet-market-shell .market-heading h2,
+.wallet-market-shell .market-category-heading h3,
+.wallet-market-shell .market-asset-name strong,
+.wallet-market-shell .market-asset-value strong {
+  color: var(--wallet-navy);
+}
+
+.wallet-market-shell .market-kicker,
+.wallet-market-shell .market-category-heading button {
+  color: var(--wallet-purple);
+}
+
+.wallet-market-shell .market-currency,
+.wallet-market-shell .market-tabs button,
+.wallet-market-shell .market-category-note,
+.wallet-market-shell .market-asset-name small,
+.wallet-market-shell .market-no-quote,
+.wallet-market-shell .market-disclaimer,
+.wallet-market-shell .market-loading {
+  color: var(--wallet-muted);
+}
+
+.wallet-market-shell .market-tabs { border-color: var(--wallet-border); }
+.wallet-market-shell .market-tabs button.active { color: var(--wallet-navy); }
+.wallet-market-shell .market-tabs button.active::after {
+  background: var(--wallet-purple);
+  box-shadow: 0 0 10px #7a68df45;
+}
+
+.wallet-market-shell .market-popular-list .market-asset-row {
+  border-color: var(--wallet-border);
+  background: #f8f9fd;
+}
+
+.wallet-market-shell .market-asset-row {
+  border-bottom-color: var(--wallet-border);
+  color: var(--wallet-ink);
+}
+
+.wallet-market-shell .market-asset-row:hover,
+.wallet-market-shell .market-asset-row.is-selected {
+  background: #f2efff;
+}
+
+.wallet-market-shell .market-status.is-error {
+  color: #8c3d56;
+  background: #fff2f5;
+}
+
+.wallet-market-shell .market-status.is-stale {
+  border: 1px solid #e8d9b8;
+  color: #70591e;
+  background: #fffaf0;
+}
+
+.wallet-market-shell .market-status button {
+  color: #fff;
+  background: linear-gradient(110deg, #6554ce, #9385ed);
+}
+
+.wallet-shell .history-panel,
+.wallet-shell .history-heading,
+.wallet-shell .wallet-unlock,
+.wallet-shell .wallet-mode-tabs,
+.wallet-shell .fee-summary,
+.wallet-shell .transfer-review,
+.wallet-shell .recovery-card {
+  border-color: var(--wallet-border);
+  color: var(--wallet-ink);
+  background: #fff;
+}
+
+.wallet-shell .history-heading { border-bottom-color: var(--wallet-border); }
+.wallet-shell .history-heading h2,
+.wallet-shell .settings-card h2,
+.wallet-shell .transfer-review h3,
+.wallet-shell .recovery-heading h2 {
+  color: var(--wallet-navy);
+}
+
+.wallet-shell .history-heading > span,
+.wallet-shell .history-heading-actions > span,
+.wallet-shell .wallet-unlock > p,
+.wallet-shell .recovery-heading p {
+  color: var(--wallet-muted);
+}
+
+.wallet-shell table { color: var(--wallet-ink); }
+.wallet-shell th { color: #53617e; background: #f4f5fa; }
+.wallet-shell td {
+  border-color: var(--wallet-border);
+  color: #394663;
+}
+
+.wallet-shell tbody tr:hover { background: #f7f6ff; }
+.wallet-shell .link-button,
+.wallet-shell .wallet-footer a { color: #6554c4; }
+.wallet-shell .tx-type.sent { color: #5e4db6; background: #f0edff; }
+.wallet-shell .tx-type.received { color: #267c61; background: #eaf7f1; }
+.wallet-shell .empty-state,
+.wallet-shell .history-heading-actions > span { color: var(--wallet-muted); }
+.wallet-shell .history-warning { color: #8d3e56; background: #fff2f5; }
+.wallet-shell .history-more,
+.wallet-shell .history-view-all {
+  border-color: #dedaf4;
+  color: #594bb0;
+  background: #f4f2ff;
+}
+
+.wallet-shell .wallet-mode-tabs { background: #f1f0f8; }
+.wallet-shell .wallet-mode-tabs button { color: #6f7890; }
+.wallet-shell .wallet-mode-tabs button.active {
+  color: #51449d;
+  background: #fff;
+  box-shadow: 0 2px 6px #30204e14;
+}
+
+.wallet-shell .transfer-review h3 { color: var(--wallet-navy); }
+.wallet-shell .transfer-review dt { color: var(--wallet-muted); }
+.wallet-shell .transfer-review dd { color: #394663; }
+.wallet-shell .recovery-card { background: #faf9ff; }
+.wallet-shell .recovery-words li {
+  border-color: var(--wallet-border);
+  color: var(--wallet-navy);
+  background: #fff;
+}
+.wallet-shell .recovery-confirm { color: #394663; }
+.wallet-shell .recovery-icon { color: #6554c4; background: #f0edff; }
+.wallet-shell .security-warning { color: #7d6428; }
+
+.wallet-access-shell.wallet-access-shell {
+  color: var(--wallet-ink);
+  background:
+    radial-gradient(ellipse at 50% 110%, #e8e3ff 0, transparent 48%),
+    linear-gradient(145deg, #f7f8fd, #fff 72%);
+}
+
+.wallet-access-shell::before {
+  background: radial-gradient(circle at 65% 35%, #c4b8ff99, #ddd5ff55 45%, transparent 72%);
+}
+
+.wallet-access-shell::after {
+  background: radial-gradient(circle at 35% 35%, #9daeea66, #cdd6f044 45%, transparent 72%);
+}
+
+.wallet-access-shell .welcome-card,
+.wallet-access-shell .access-card {
+  border-color: #e3e5ef;
+  color: var(--wallet-ink);
+  background: #ffffffed;
+  box-shadow: 0 24px 80px #1c28501c;
+}
+
+.wallet-access-shell .welcome-card h1,
+.wallet-access-shell .access-card h1 {
+  color: var(--wallet-navy);
+}
+
+.wallet-access-shell .welcome-description,
+.wallet-access-shell .access-description,
+.wallet-access-shell .welcome-privacy {
+  color: #68728c;
+}
+
+.wallet-access-shell .access-kicker,
+.wallet-access-shell .welcome-card h1 span,
+.wallet-access-shell .welcome-arrow,
+.wallet-access-shell .welcome-saved-link,
+.wallet-access-shell .access-text-link,
+.wallet-access-shell .welcome-privacy svg,
+.wallet-access-shell .access-security svg {
+  color: var(--wallet-purple);
+}
+
+.wallet-access-shell .welcome-action {
+  border-color: var(--wallet-border);
+  color: var(--wallet-navy);
+  background: #fff;
+}
+
+.wallet-access-shell .welcome-action:hover,
+.wallet-access-shell .access-back:hover {
+  border-color: #b5aaf0;
+  background: #faf9ff;
+}
+
+.wallet-access-shell .welcome-action small,
+.wallet-access-shell .access-security {
+  color: #77819a;
+}
+
+.wallet-access-shell .welcome-action-icon {
+  color: #6656c4;
+  background: #f0edff;
+}
+
+.wallet-access-shell .welcome-import .welcome-action-icon {
+  color: #34496f;
+  background: #edf1fa;
+}
+
+.wallet-access-shell .welcome-import .welcome-arrow { color: #34496f; }
+.wallet-access-shell .access-form label { color: #45516d; }
+
+.wallet-access-shell .access-form input,
+.wallet-access-shell .access-form select,
+.wallet-access-shell .access-form textarea {
+  border-color: #dfe3ed;
+  color: var(--wallet-ink);
+  background: #fff;
+}
+
+.wallet-access-shell .access-form input:focus,
+.wallet-access-shell .access-form select:focus,
+.wallet-access-shell .access-form textarea:focus {
+  border-color: #9a8be9;
+  box-shadow: 0 0 0 3px #8f7cf21c;
+}
+
+.wallet-access-shell .access-primary {
+  color: #fff;
+  background: linear-gradient(110deg, #6554ce, #9385ed);
+}
+
+.wallet-access-shell .access-back {
+  border-color: var(--wallet-border);
+  color: #584ab8;
+  background: #f8f7ff;
+}
+
+.trade-overlay {
+  position: fixed;
+  z-index: 80;
+  inset: 0;
+  display: grid;
+  align-items: end;
+  justify-items: center;
+  background: #17213d45;
+  backdrop-filter: blur(5px);
+  animation: overlay-in .18s ease-out both;
+}
+
+.trade-overlay.is-closing { animation: overlay-out .17s ease-in both; }
+
+.trade-sheet {
+  position: relative;
+  display: grid;
+  width: min(100%, 590px);
+  min-height: min(88dvh, 760px);
+  grid-template-rows: auto auto minmax(0, 1fr) auto auto;
+  gap: 16px;
+  padding: 10px 24px max(20px, env(safe-area-inset-bottom));
+  border: 1px solid var(--wallet-border);
+  border-bottom: 0;
+  border-radius: 28px 28px 0 0;
+  color: var(--wallet-ink);
+  background: #fff;
+  box-shadow: 0 -16px 60px #17213d1f;
+  animation: welcome-rise .22s ease-out both;
+}
+
+.trade-sheet-handle {
+  width: 46px;
+  height: 5px;
+  justify-self: center;
+  border-radius: 99px;
+  background: #d7d9e2;
+}
+
+.trade-sheet-header {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  align-items: center;
+  gap: 10px;
+}
+
+.trade-sheet-header > button {
+  display: grid;
+  width: 42px;
+  height: 42px;
+  border: 0;
+  border-radius: 50%;
+  color: var(--wallet-navy);
+  background: #f3f4f8;
+  font-size: 24px;
+  place-items: center;
+}
+
+.trade-sheet-header > button:disabled { opacity: .8; }
+.trade-sheet-header > div { display: grid; gap: 2px; }
+.trade-sheet-header strong { color: var(--wallet-navy); font-size: 15px; }
+.trade-sheet-header small { color: var(--wallet-muted); font-size: 11px; }
+.trade-amount-entry { display: grid; align-content: center; justify-items: center; gap: 6px; min-height: 145px; }
+.trade-amount-entry > label { color: var(--wallet-muted); font-size: 11px; }
+.trade-amount-display { display: flex; align-items: center; justify-content: center; gap: 5px; }
+.trade-amount-display > span { color: #9ba1b1; font-size: 24px; font-weight: 600; }
+.trade-amount-display input {
+  width: min(62vw, 270px);
+  padding: 0;
+  border: 0;
+  outline: 0;
+  color: var(--wallet-navy);
+  background: transparent;
+  font: 800 clamp(42px, 12vw, 64px) Manrope, sans-serif;
+  text-align: left;
+}
+
+.trade-amount-display input::placeholder { color: #d2d4dc; }
+.trade-amount-entry > small { color: #7b8294; font-size: 13px; }
+
+.trade-receive-row {
+  display: grid;
+  grid-template-columns: 1fr auto 16px;
+  align-items: center;
+  gap: 10px;
+  min-height: 58px;
+  color: var(--wallet-muted);
+  font-size: 12px;
+}
+
+.trade-receive-asset { display: grid; justify-items: end; gap: 3px; }
+.trade-receive-asset strong { color: var(--wallet-navy); font-size: 15px; }
+.trade-receive-asset small { color: var(--wallet-muted); font-size: 10px; }
+.trade-percentages { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.trade-percentages button {
+  min-height: 43px;
+  border: 0;
+  border-radius: 999px;
+  color: #59617a;
+  background: #f0f1f5;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.trade-percentages button:disabled { color: #aeb3c0; }
+.trade-keypad { display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(4, minmax(39px, 1fr)); gap: 4px; }
+.trade-keypad button {
+  min-height: 43px;
+  border: 0;
+  border-radius: 12px;
+  color: var(--wallet-ink);
+  background: transparent;
+  font: 600 23px Manrope, sans-serif;
+}
+
+.trade-keypad button:hover { background: #f4f2ff; }
+.trade-notice { margin: 0; color: #6f7890; font-size: 10px; line-height: 1.5; text-align: center; }
+.trade-submit {
+  display: flex;
+  width: 100%;
+  min-height: 56px;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 999px;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.trade-submit-buy { background: linear-gradient(110deg, #6554ce, #9385ed); }
+.trade-submit-buy:disabled { color: #9aa0b1; background: #edeef3; }
+.trade-submit-sell {
+  justify-content: flex-start;
+  gap: 14px;
+  padding: 6px;
+  color: #a4a9b8;
+  background: #f0f1f5;
+}
+
+.trade-submit-sell span {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  color: #9298a9;
+  background: #e1e3ea;
+  font-size: 26px;
+  place-items: center;
+}
+
+@media (min-width: 700px) {
+  .trade-overlay { align-items: center; padding: 20px; }
+  .trade-sheet {
+    min-height: min(88dvh, 760px);
+    border-bottom: 1px solid var(--wallet-border);
+    border-radius: 28px;
+  }
+}
+
+@media (max-width: 520px) {
+  .wallet-shell .wallet-sidebar {
+    border-right: 1px solid var(--wallet-border);
+    background: #fff;
+  }
+
+  .trade-sheet { min-height: 91dvh; padding-right: 20px; padding-left: 20px; }
+  .trade-keypad { grid-template-rows: repeat(4, minmax(37px, 1fr)); }
+}
+
+/* Unified midnight-glass theme */
+.wallet-shell.wallet-shell {
+  position: relative;
+  isolation: isolate;
+  color: #edf4ff;
+  background:
+    radial-gradient(ellipse at 12% 0%, #274a78 0, transparent 40%),
+    radial-gradient(ellipse at 90% 30%, #30285f 0, transparent 38%),
+    linear-gradient(145deg, #10213b, #0b172b 72%);
+}
+
+.wallet-shell .wallet-sidebar,
+.wallet-shell .wallet-main,
+.wallet-shell .wallet-topbar,
+.wallet-shell .panel,
+.wallet-shell .trust-home-balance,
+.wallet-shell .trust-home-promo,
+.wallet-shell .trust-home-actions,
+.wallet-shell .trust-home-asset-list,
+.wallet-shell .trust-home-nfts,
+.wallet-shell .market-explorer,
+.wallet-shell .market-detail-dialog,
+.wallet-shell .asset-detail-card,
+.wallet-shell .asset-history-card,
+.wallet-shell .receive-card,
+.wallet-shell .send-card,
+.wallet-shell .settings-card,
+.wallet-shell .wallet-unlock,
+.wallet-shell .welcome-card,
+.wallet-shell .access-card {
+  border-color: #9cc9ff30;
+  color: #edf4ff;
+  background-color: #132846c9;
+  box-shadow: 0 18px 48px #02091638, inset 0 1px #ffffff12;
+  backdrop-filter: blur(20px);
+}
+
+.wallet-shell .wallet-sidebar {
+  border-right-color: #9cc9ff28;
+  background: #0c1a2edb;
+}
+
+.wallet-shell .wallet-brand,
+.wallet-shell .wallet-topbar h1,
+.wallet-shell .history-heading h2,
+.wallet-shell .settings-card h2,
+.wallet-shell .trust-home-section-heading h2,
+.wallet-shell .trust-token-name,
+.wallet-shell .nft-card-info strong,
+.wallet-shell .asset-detail-topbar-title strong {
+  color: #f3f7ff;
+}
+
+.wallet-shell .wallet-brand small,
+.wallet-shell .wallet-network,
+.wallet-shell .wallet-topbar .eyebrow,
+.wallet-shell .history-heading > span,
+.wallet-shell .settings-card p,
+.wallet-shell .trust-home-list-note,
+.wallet-shell .nft-network-disclaimer,
+.wallet-shell .asset-detail-topbar-title small,
+.wallet-shell .nft-card-info small {
+  color: #b6c8e3;
+}
+
+.wallet-shell .wallet-nav button,
+.wallet-shell .wallet-nav a,
+.wallet-shell .wallet-sidebar-footer > a,
+.wallet-shell .wallet-sidebar-footer > button {
+  border: 1px solid transparent;
+  color: #cfdef2;
+  background: transparent;
+}
+
+.wallet-shell .wallet-nav button:hover,
+.wallet-shell .wallet-nav button.active,
+.wallet-shell .wallet-nav a:hover,
+.wallet-shell .wallet-nav a.active,
+.wallet-shell .wallet-sidebar-footer > a:hover,
+.wallet-shell .wallet-sidebar-footer > button:hover {
+  border-color: #b3cfff47;
+  color: #fff;
+  background: linear-gradient(135deg, #92c7ff30, #b4a1ff2b);
+  box-shadow: inset 0 1px #ffffff20, 0 5px 18px #09142738;
+}
+
+.wallet-shell .trust-token-row,
+.wallet-shell .market-asset-row,
+.wallet-shell .nft-card {
+  border-color: #b9d7ff35;
+  color: #edf4ff;
+  background: linear-gradient(140deg, #b9dcff1c, #a999ff17);
+  box-shadow: inset 0 1px #ffffff15, 0 6px 18px #020b1a24;
+}
+
+.wallet-shell .trust-token-row.is-selected,
+.wallet-shell .market-asset-row.is-selected {
+  border-color: #b8caff80;
+  background: linear-gradient(140deg, #8ec5ff35, #ac9aff35);
+}
+
+.wallet-shell .nft-card-image,
+.wallet-shell .market-asset-icon {
+  background-color: #0c1a30;
+}
+
+.wallet-shell button:not(.wallet-sidebar-backdrop):not(.nft-card):not(.market-asset-row):not(.trust-token-row),
+.wallet-shell .account-chip,
+.wallet-shell .address-chip,
+.wallet-shell .market-filter button,
+.wallet-shell .wallet-mode-tabs button,
+.wallet-shell .history-more,
+.wallet-shell .secondary-button,
+.wallet-shell .primary-button,
+.wallet-shell .access-primary,
+.wallet-shell .welcome-action {
+  border: 1px solid #b9d7ff45;
+  color: #f4f8ff;
+  background: linear-gradient(140deg, #b9dcff29, #a999ff24);
+  box-shadow: inset 0 1px #ffffff29, 0 8px 20px #020b1a2e;
+  transition: background-color .18s ease, border-color .18s ease, transform .18s ease, box-shadow .18s ease;
+}
+
+.wallet-shell button:not(:disabled):hover,
+.wallet-shell .account-chip:hover,
+.wallet-shell .address-chip:hover,
+.wallet-shell .welcome-action:hover {
+  border-color: #c8e2ff86;
+  background: linear-gradient(140deg, #b9dcff40, #a999ff3b);
+  box-shadow: inset 0 1px #ffffff3d, 0 12px 26px #020b1a45;
+  transform: translateY(-1px);
+}
+
+.wallet-shell button:disabled {
+  border-color: #a9bfd72b;
+  color: #91a5bd;
+  background: #7189a51c;
+  box-shadow: none;
+  transform: none;
+}
+
+.wallet-shell input,
+.wallet-shell select,
+.wallet-shell textarea {
+  border-color: #a9c8ef50;
+  color: #f2f7ff;
+  background: #08172ac7;
+}
+
+.wallet-shell input::placeholder,
+.wallet-shell textarea::placeholder {
+  color: #9cb1cc;
+}
+
+.wallet-shell input:focus,
+.wallet-shell select:focus,
+.wallet-shell textarea:focus {
+  border-color: #a9c8ff;
+  box-shadow: 0 0 0 3px #8dbaff30;
+}
+
+.wallet-shell table,
+.wallet-shell td,
+.wallet-shell .history-panel,
+.wallet-shell .history-heading,
+.wallet-shell .settings-card dt,
+.wallet-shell .settings-card dd {
+  border-color: #a4c6f22e;
+  color: #dce9fa;
+}
+
+.wallet-shell th {
+  color: #c1d5ef;
+  background: #0c1c32;
+}
+
+.wallet-shell tbody tr:hover {
+  background: #9bc7ff12;
+}
+
+.wallet-shell a,
+.wallet-shell .link-button,
+.wallet-shell .trust-home-section-heading button {
+  color: #c9ddff;
+}
+
+.wallet-shell .welcome-card,
+.wallet-shell .access-card,
+.wallet-shell .wallet-unlock {
+  position: relative;
+  z-index: 0;
+  overflow: hidden;
+  border-radius: 24px;
+}
+
+.wallet-shell .wallet-access-main {
+  position: relative;
+  display: grid;
+  min-height: 100vh;
+  align-content: center;
+  overflow: hidden;
+}
+
+.wallet-shell .wallet-access-main::before,
+.wallet-shell .wallet-access-main::after {
+  position: absolute;
+  z-index: -1;
+  content: "";
+  width: min(58vw, 600px);
+  aspect-ratio: 1;
+  border: 1px solid #b9d7ff1c;
+  border-radius: 50%;
+  background: radial-gradient(circle, #637fbd12, transparent 68%);
+  animation: wallet-night-drift 24s ease-in-out infinite alternate;
+  pointer-events: none;
+}
+
+.wallet-shell .wallet-access-main::before {
+  top: -25%;
+  left: -12%;
+  box-shadow: 0 0 0 38px #9dc8ff08, 0 0 0 78px #9dc8ff05;
+}
+
+.wallet-shell .wallet-access-main::after {
+  right: -15%;
+  bottom: -34%;
+  animation-delay: -12s;
+}
+
+.wallet-shell .welcome-card h1,
+.wallet-shell .access-card h1,
+.wallet-shell .wallet-unlock h2 {
+  color: #f4f8ff;
+}
+
+.wallet-shell .welcome-description,
+.wallet-shell .access-description,
+.wallet-shell .access-security,
+.wallet-shell .welcome-privacy,
+.wallet-shell .access-form label,
+.wallet-shell .access-form small {
+  color: #bfd0e8;
+}
+
+.wallet-shell .welcome-action strong,
+.wallet-shell .welcome-action small {
+  color: #f0f6ff;
+}
+
+.wallet-shell .error-overlay,
+.wallet-shell .about-overlay,
+.wallet-shell .recovery-overlay,
+.wallet-shell .secret-phrase-overlay,
+.wallet-shell .incoming-transfer-overlay,
+.wallet-shell .market-detail-overlay,
+.wallet-shell .trade-overlay {
+  background: #040c18bf;
+  backdrop-filter: blur(12px);
+}
+
+.wallet-shell .error-dialog,
+.wallet-shell .about-dialog,
+.wallet-shell .recovery-dialog,
+.wallet-shell .secret-phrase-dialog,
+.wallet-shell .incoming-transfer-dialog,
+.wallet-shell .trade-sheet,
+.wallet-shell .recovery-exit-confirm {
+  border-color: #a5c9f14d;
+  color: #edf4ff;
+  background: linear-gradient(145deg, #1a3150f5, #101d34f5);
+  box-shadow: 0 28px 80px #02071380, inset 0 1px #ffffff16;
+}
+
+.wallet-shell .wallet-add-overlay {
+  background: #040c18bf;
+  backdrop-filter: blur(12px);
+}
+
+.wallet-shell .market-live-warning,
+.wallet-shell .nft-inline-error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 12px 0;
+  padding: 12px 14px;
+  border: 1px solid #f7c96a55;
+  border-radius: 14px;
+  color: #ffe4a2;
+  background: #61471742;
+  font-size: 12px;
+}
+
+.wallet-shell .nft-demo-preview,
+.wallet-shell .nft-demo-collection {
+  margin-top: 16px;
+  padding: 14px;
+  border: 1px solid #b7caff30;
+  border-radius: 18px;
+  background: #a9bfff0a;
+}
+
+.wallet-shell .nft-demo-preview > p {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0 0 12px;
+  color: #dce8fa;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.wallet-shell .nft-demo-preview > p span,
+.wallet-shell .nft-demo-badge {
+  color: #d8ccff;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: .06em;
+}
+
+.wallet-shell .nft-card-demo {
+  cursor: default;
+}
+
+.wallet-shell .nft-demo-disclaimer {
+  margin: 12px 0 0;
+  color: #becde2;
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+@keyframes wallet-night-drift {
+  from { transform: translate3d(-2%, -1%, 0) rotate(0deg); }
+  to { transform: translate3d(4%, 3%, 0) rotate(18deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wallet-shell *,
+  .wallet-shell *::before,
+  .wallet-shell *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: .01ms !important;
+  }
+}
+
+@media (max-width: 520px) {
+  .wallet-shell .wallet-sidebar { background: #0c1a2ef5; }
+  .wallet-shell .wallet-main { padding-top: 16px; }
+  .wallet-shell .market-live-warning { align-items: flex-start; }
+}
+
+/* Final contrast pass for every wallet route */
+.wallet-shell.wallet-shell {
+  --wallet-ink: #edf4ff;
+  --wallet-muted: #b7c9e2;
+  --wallet-navy: #e7f0ff;
+  --wallet-purple: #c0adff;
+  --wallet-lavender: #a78bfa;
+  --wallet-border: #b3d2f33d;
+  --wallet-surface: #142a47;
+  --wallet-page: #0b1c34;
+  --clayde-background: #0b1c34;
+  --clayde-topbar: #102542;
+  --clayde-surface: #142a47;
+  --clayde-raised: #1a3658;
+  --clayde-border: #b3d2f33d;
+  --clayde-text: #edf4ff;
+  --clayde-muted: #b7c9e2;
+  --clayde-purple: #c0adff;
+  color: #edf4ff;
+  background:
+    radial-gradient(ellipse at 10% 4%, #31547c 0, transparent 38%),
+    radial-gradient(ellipse at 95% 22%, #342c65 0, transparent 35%),
+    linear-gradient(145deg, #102641, #0b1a31 70%);
+}
+
+.wallet-shell.wallet-shell .wallet-main {
+  color: #edf4ff;
+  background: transparent;
+}
+
+.wallet-shell.wallet-shell .wallet-sidebar {
+  border-color: #b3d2f33d;
+  color: #edf4ff;
+  background: #0c1b31ed;
+}
+
+.wallet-shell.wallet-shell .wallet-topbar,
+.wallet-shell.wallet-shell .wallet-trust-home-shell .wallet-topbar,
+.wallet-shell.wallet-shell .wallet-nft-shell .wallet-topbar {
+  border-color: transparent;
+  color: #edf4ff;
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+
+.wallet-shell.wallet-shell .wallet-brand,
+.wallet-shell.wallet-shell .wallet-topbar h1,
+.wallet-shell.wallet-shell .wallet-unlock h2,
+.wallet-shell.wallet-shell .history-heading h2,
+.wallet-shell.wallet-shell .settings-card h2,
+.wallet-shell.wallet-shell .transfer-review h3,
+.wallet-shell.wallet-shell .recovery-heading h2 {
+  color: #f3f7ff;
+}
+
+.wallet-shell.wallet-shell .wallet-brand small,
+.wallet-shell.wallet-shell .wallet-network,
+.wallet-shell.wallet-shell .wallet-mode,
+.wallet-shell.wallet-shell .wallet-unlock > p,
+.wallet-shell.wallet-shell .history-heading > span,
+.wallet-shell.wallet-shell .settings-card p,
+.wallet-shell.wallet-shell .wallet-footer,
+.wallet-shell.wallet-shell .wallet-footer a {
+  color: #bacce4;
+}
+
+.wallet-shell.wallet-shell .wallet-bottom-nav {
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+
+.wallet-shell.wallet-shell .wallet-bottom-nav button {
+  color: #c3d3e9;
+}
+
+.wallet-shell.wallet-shell .wallet-bottom-nav button.active {
+  color: #d3c5ff;
+}
+
+.wallet-shell.wallet-shell .wallet-nav button {
+  min-height: 36px;
+  padding: 8px 10px;
+  border-radius: 14px;
+  font-size: 11px;
+}
+
+.wallet-shell.wallet-shell .asset-detail-actions button {
+  border-radius: 18px;
+}
+
+.wallet-shell.wallet-shell .wallet-topbar-actions {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 9px;
+}
+
+.wallet-shell.wallet-shell .wallet-currency-control {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto auto;
+  align-items: center;
+  gap: 3px 7px;
+  color: #bdcce1;
+  font-size: 9px;
+  font-weight: 700;
+}
+
+.wallet-shell.wallet-shell .wallet-currency-control > span {
+  white-space: nowrap;
+}
+
+.wallet-shell.wallet-shell .wallet-currency-control select {
+  min-width: 65px;
+  padding: 7px 9px;
+  border: 1px solid #b9d7ff55;
+  border-radius: 999px;
+  color: #f3f6ff;
+  background: #142a47;
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.wallet-shell.wallet-shell .wallet-currency-control small,
+.wallet-shell.wallet-shell .wallet-currency-control > button {
+  grid-column: 1 / -1;
+  max-width: 190px;
+  color: #ffd994;
+  font-size: 9px;
+  line-height: 1.4;
+  white-space: normal;
+}
+
+.wallet-shell.wallet-shell .wallet-currency-control > button {
+  justify-self: start;
+  padding: 5px 9px;
+  border: 1px solid #b9d7ff45;
+  color: #edf4ff;
+  background: #a9cfff18;
+}
+
+.wallet-shell.wallet-shell .wallet-token-list-page {
+  margin-top: 0;
+}
+
+.wallet-shell.wallet-shell .trust-home-nft-link {
+  border: 1px solid #b3d2f34a;
+  border-radius: 14px;
+  background: #a9cfff12;
+  box-shadow: inset 0 1px #ffffff12;
+}
+
+.wallet-shell.wallet-shell .asset-detail-unit-price {
+  margin: 6px 0 0;
+  color: #bdcce1;
+  font-size: 11px;
+}
+
+.wallet-shell.wallet-shell .asset-detail-test-balance {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 8px 0 16px;
+  color: #bdcce1;
+  font-size: 10px;
+}
+
+.wallet-shell.wallet-shell .asset-detail-test-balance strong {
+  margin-left: auto;
+  color: #edf4ff;
+}
+
+.wallet-shell.wallet-shell button:not(.wallet-sidebar-backdrop) {
+  border-radius: 14px;
+}
+
+/* Final palette pass for views and dialogs styled by earlier rules */
+.wallet-shell.wallet-shell {
+  color: #e8eaf2;
+  background: #0c0e14;
+}
+
+.wallet-shell.wallet-shell .wallet-main,
+.wallet-shell.wallet-shell .wallet-topbar {
+  color: #e8eaf2;
+  background: transparent;
+}
+
+.wallet-shell.wallet-shell .wallet-sidebar {
+  border-color: #252833;
+  color: #e8eaf2;
+  background: #11131b;
+}
+
+.wallet-shell.wallet-shell .about-overlay,
+.wallet-shell.wallet-shell .error-overlay,
+.wallet-shell.wallet-shell .recovery-overlay,
+.wallet-shell.wallet-shell .secret-phrase-overlay,
+.wallet-shell.wallet-shell .incoming-transfer-overlay,
+.wallet-shell.wallet-shell .market-detail-overlay,
+.wallet-shell.wallet-shell .trade-overlay {
+  background: #05060bcc;
+}
+
+.wallet-shell.wallet-shell .about-dialog,
+.wallet-shell.wallet-shell .error-dialog,
+.wallet-shell.wallet-shell .recovery-dialog,
+.wallet-shell.wallet-shell .secret-phrase-dialog,
+.wallet-shell.wallet-shell .incoming-transfer-dialog,
+.wallet-shell.wallet-shell .trade-sheet,
+.wallet-shell.wallet-shell .market-detail-dialog,
+.wallet-shell.wallet-shell .recovery-exit-confirm,
+.wallet-shell.wallet-shell .buy-dialog {
+  border-color: #3b3650;
+  color: #e8eaf2;
+  background: linear-gradient(145deg, #1a1928f7, #11131cf7);
+  box-shadow: 0 28px 80px #00000080, inset 0 1px #ffffff12;
+}
+
+.wallet-shell.wallet-shell .about-dialog section {
+  border-color: #2a2c39;
+  color: #e8eaf2;
+  background: #151720;
+}
+
+.wallet-shell.wallet-shell .about-dialog h2,
+.wallet-shell.wallet-shell .about-dialog h3,
+.wallet-shell.wallet-shell .error-dialog h2,
+.wallet-shell.wallet-shell .recovery-dialog h2,
+.wallet-shell.wallet-shell .secret-phrase-dialog h2,
+.wallet-shell.wallet-shell .incoming-transfer-dialog h2,
+.wallet-shell.wallet-shell .trade-sheet h2 {
+  color: #f2efff;
+}
+
+.wallet-shell.wallet-shell .about-dialog p,
+.wallet-shell.wallet-shell .about-dialog section p,
+.wallet-shell.wallet-shell .recovery-heading p {
+  color: #aaa4bd;
+}
+
+.wallet-shell.wallet-shell .trust-token-row,
+.wallet-shell.wallet-shell .market-asset-row,
+.wallet-shell.wallet-shell .nft-card {
+  border-color: #333442;
+  color: #e8e7f1;
+  background: linear-gradient(145deg, #191a24, #151720);
+}
+
+.wallet-shell.wallet-shell .trust-token-row:hover,
+.wallet-shell.wallet-shell .trust-token-row.is-selected,
+.wallet-shell.wallet-shell .market-asset-row:hover,
+.wallet-shell.wallet-shell .market-asset-row.is-selected {
+  border-color: #665388;
+  color: #f2efff;
+  background: linear-gradient(120deg, #30284a, #211d30);
+}
+
+.wallet-shell.wallet-shell .trust-token-balance,
+.wallet-shell.wallet-shell .trust-token-name,
+.wallet-shell.wallet-shell .market-asset-name strong,
+.wallet-shell.wallet-shell .market-asset-value strong {
+  color: #f2efff;
+}
+
+.wallet-shell.wallet-shell .trust-token-balance small,
+.wallet-shell.wallet-shell .trust-token-name small,
+.wallet-shell.wallet-shell .market-asset-name small,
+.wallet-shell.wallet-shell .market-asset-value small,
+.wallet-shell.wallet-shell .market-category-note,
+.wallet-shell.wallet-shell .market-disclaimer,
+.wallet-shell.wallet-shell .market-currency,
+.wallet-shell.wallet-shell .market-no-quote {
+  color: #aaa4bd;
+}
+
+.wallet-shell.wallet-shell .market-explorer {
+  --market-ink: #f2efff;
+  --market-muted: #aaa4bd;
+  --market-border: #292b36;
+  border-color: #292b36;
+  color: #f2efff;
+  background: #151720;
+}
+
+.wallet-shell.wallet-shell .market-popular-list .market-asset-row {
+  border-color: #333442;
+  background: #191a24;
+}
+
+.wallet-shell.wallet-shell button:not(.wallet-sidebar-backdrop):not(.trust-token-row):not(.market-asset-row):not(.nft-card):not(.wallet-nav button):not(.wallet-bottom-nav button):not(.wallet-switcher button):not(.market-tabs button):not(.market-category-heading button):not(.trust-home-section-heading button):not(.asset-detail-section-heading button):not(.asset-detail-history-error button):not(.asset-detail-range-picker button):not(.trust-home-nft-link):not(.brand-menu-toggle):not(.market-status button):not(:disabled) {
+  border-color: #40375a;
+  color: #e8e2ff;
+  background: linear-gradient(145deg, #211d30e8, #171821e8);
+  box-shadow: inset 0 1px #ffffff18, 0 8px 20px #00000038;
+}
+
+.wallet-shell.wallet-shell button:not(.wallet-sidebar-backdrop):not(.trust-token-row):not(.market-asset-row):not(.nft-card):not(.wallet-nav button):not(.wallet-bottom-nav button):not(.wallet-switcher button):not(.market-tabs button):not(.market-category-heading button):not(.trust-home-section-heading button):not(.asset-detail-section-heading button):not(.asset-detail-history-error button):not(.asset-detail-range-picker button):not(.trust-home-nft-link):not(.brand-menu-toggle):not(.market-status button):not(:disabled):hover {
+  border-color: #8065d6;
+  color: #fff;
+  background: linear-gradient(145deg, #302747, #222031);
+  box-shadow: inset 0 1px #ffffff24, 0 12px 26px #00000050;
+}
+
+.wallet-shell.wallet-shell button:disabled {
+  border-color: #302d40;
+  color: #777383;
+  background: #191a24;
+  box-shadow: none;
+}
+
+.wallet-shell.wallet-shell .trust-home-actions button,
+.wallet-shell.wallet-shell .asset-detail-actions button,
+.wallet-shell.wallet-shell .asset-detail-fixed-actions button,
+.wallet-shell.wallet-shell .primary-button,
+.wallet-shell.wallet-shell .secondary-button,
+.wallet-shell.wallet-shell .access-primary,
+.wallet-shell.wallet-shell .welcome-action {
+  border-color: #40375a;
+  color: #e8e2ff;
+  background: linear-gradient(145deg, #211d30e8, #171821e8);
+  box-shadow: inset 0 1px #ffffff18, 0 8px 20px #00000038;
+}
+
+.wallet-shell.wallet-shell .trust-home-actions button:hover:not(:disabled),
+.wallet-shell.wallet-shell .asset-detail-actions button:hover:not(:disabled),
+.wallet-shell.wallet-shell .asset-detail-fixed-actions button:hover:not(:disabled),
+.wallet-shell.wallet-shell .primary-button:hover:not(:disabled),
+.wallet-shell.wallet-shell .secondary-button:hover:not(:disabled),
+.wallet-shell.wallet-shell .access-primary:hover:not(:disabled),
+.wallet-shell.wallet-shell .welcome-action:hover:not(:disabled) {
+  border-color: #8065d6;
+  color: #fff;
+  background: linear-gradient(145deg, #302747, #222031);
+}
+
+.wallet-shell.wallet-shell .trust-home-nft-link,
+.wallet-shell.wallet-shell .trust-home-market-link {
+  border-color: #333442;
+  color: #e8e2ff;
+  background: linear-gradient(145deg, #191a24, #151720);
+}
+
+.wallet-shell.wallet-shell .trust-home-nft-link svg,
+.wallet-shell.wallet-shell .trust-home-market-link svg,
+.wallet-shell.wallet-shell .trust-home-section-heading > button,
+.wallet-shell.wallet-shell .market-category-heading > button,
+.wallet-shell.wallet-shell .asset-detail-section-heading > button,
+.wallet-shell.wallet-shell .asset-detail-history-error button {
+  color: #b7a5ff;
+}
+
+.wallet-shell.wallet-shell .wallet-nav button,
+.wallet-shell.wallet-shell .wallet-nav a,
+.wallet-shell.wallet-shell .wallet-bottom-nav button,
+.wallet-shell.wallet-shell .wallet-switcher > button,
+.wallet-shell.wallet-shell .market-tabs button,
+.wallet-shell.wallet-shell .market-category-heading > button,
+.wallet-shell.wallet-shell .trust-home-section-heading > button,
+.wallet-shell.wallet-shell .asset-detail-section-heading > button,
+.wallet-shell.wallet-shell .asset-detail-history-error button,
+.wallet-shell.wallet-shell .asset-detail-range-picker button {
+  border-color: transparent;
+  color: #a4a8b7;
+  background: transparent;
+  box-shadow: none;
+}
+
+.wallet-shell.wallet-shell .wallet-nav button:hover,
+.wallet-shell.wallet-shell .wallet-nav button.active,
+.wallet-shell.wallet-shell .wallet-nav a:hover,
+.wallet-shell.wallet-shell .wallet-nav a.active,
+.wallet-shell.wallet-shell .wallet-switcher > button:hover,
+.wallet-shell.wallet-shell .wallet-switcher > button.is-active {
+  border-color: #3a3455;
+  color: #f7f6ff;
+  background: #242135;
+  box-shadow: inset 2px 0 #9c7cff;
+}
+
+.wallet-shell.wallet-shell .wallet-bottom-nav button.active,
+.wallet-shell.wallet-shell .market-tabs button.active,
+.wallet-shell.wallet-shell .asset-detail-range-picker button.active {
+  border-color: #665388;
+  color: #eee8ff;
+  background: #30284a;
+}
+
+.wallet-shell.wallet-shell .market-status button {
+  border-color: #7658d6;
+  color: #fff;
+  background: linear-gradient(135deg, #6747c7, #8b67df);
+}
+
+.wallet-shell.wallet-shell .send-form input,
+.wallet-shell.wallet-shell .send-form textarea,
+.wallet-shell.wallet-shell .send-form select,
+.wallet-shell.wallet-shell .access-form input,
+.wallet-shell.wallet-shell .access-form textarea,
+.wallet-shell.wallet-shell .access-form select,
+.wallet-shell.wallet-shell .wallet-currency-control select,
+.wallet-shell.wallet-shell .receive-address,
+.wallet-shell.wallet-shell .nft-search {
+  border-color: #353744;
+  color: #ededf4;
+  background: #10121a;
+}
+
+.wallet-shell.wallet-shell .send-form input::placeholder,
+.wallet-shell.wallet-shell .send-form textarea::placeholder,
+.wallet-shell.wallet-shell .access-form input::placeholder,
+.wallet-shell.wallet-shell .access-form textarea::placeholder,
+.wallet-shell.wallet-shell .nft-search input::placeholder {
+  color: #727584;
+}
+
+.wallet-shell.wallet-shell .send-form input:focus,
+.wallet-shell.wallet-shell .send-form textarea:focus,
+.wallet-shell.wallet-shell .send-form select:focus,
+.wallet-shell.wallet-shell .access-form input:focus,
+.wallet-shell.wallet-shell .access-form textarea:focus,
+.wallet-shell.wallet-shell .access-form select:focus {
+  border-color: #8c75e1;
+  box-shadow: 0 0 0 3px #8c75e122;
+}
+
+.wallet-shell.wallet-shell .receive-address {
+  border-color: #4a4658;
+  color: #e3e1ee;
+  background: #10121a;
+}
+
+.wallet-shell.wallet-shell .fee-summary {
+  border-color: #34313f;
+  color: #dedce8;
+  background: #1b1a24;
+}
+
+.wallet-shell.wallet-shell .asset-detail-section,
+.wallet-shell.wallet-shell .asset-detail-balance,
+.wallet-shell.wallet-shell .asset-detail-transfer-list > a,
+.wallet-shell.wallet-shell .history-heading,
+.wallet-shell.wallet-shell td {
+  border-color: #292b36;
+}
+
+.wallet-shell.wallet-shell .asset-detail-section,
+.wallet-shell.wallet-shell .asset-detail-balance {
+  color: #e8eaf2;
+  background: transparent;
+}
+
+.wallet-shell.wallet-shell .asset-detail-chart-section {
+  border-color: #333442;
+  color: #e2e8fa;
+  background: radial-gradient(ellipse at 75% 0%, #30284a44, transparent 48%), linear-gradient(150deg, #171821, #101116);
+}
+
+.wallet-shell.wallet-shell .asset-detail-chart-empty {
+  border-color: #333442;
+  color: #aaa4bd;
+  background: repeating-linear-gradient(to bottom, #151720 0, #151720 47px, #ffffff12 48px);
+}
+
+.wallet-shell.wallet-shell .asset-detail-transfer-list > a {
+  color: #e8eaf2;
+}
+
+.wallet-shell.wallet-shell .asset-transfer-direction {
+  color: #176b4a;
+  background: #e9f7f0;
+}
+
+.wallet-shell.wallet-shell .asset-transfer-direction.sent {
+  color: #923b4b;
+  background: #fff0f1;
+}
+
+.wallet-shell.wallet-shell .asset-detail-status.is-error,
+.wallet-shell.wallet-shell .asset-detail-history-error,
+.wallet-shell.wallet-shell .market-status.is-error,
+.wallet-shell.wallet-shell .fee-error,
+.wallet-shell.wallet-shell .nft-inline-error {
+  border-color: #663543;
+  color: #ffc5cc;
+  background: #46202d;
+}
+
+.wallet-shell.wallet-shell .history-warning,
+.wallet-shell.wallet-shell .market-status.is-stale {
+  border-color: #59451c;
+  color: #edcc82;
+  background: #332b1e;
+}
+
+.wallet-shell.wallet-shell .asset-detail-change.is-positive,
+.wallet-shell.wallet-shell .market-asset-value small.is-positive,
+.wallet-shell.wallet-shell .market-detail-dialog .is-positive {
+  color: #55d69a;
+}
+
+.wallet-shell.wallet-shell .asset-detail-change.is-negative,
+.wallet-shell.wallet-shell .market-asset-value small.is-negative,
+.wallet-shell.wallet-shell .market-detail-dialog .is-negative {
+  color: #ff7b88;
+}
+
+.wallet-shell.wallet-shell .wallet-switcher > button > small {
+  color: #8fe0bc;
+}
+
+.wallet-shell.wallet-shell .wallet-sidebar-backdrop {
+  background: #05060bb8;
+}
+
+.wallet-shell.wallet-shell,
+.wallet-shell.wallet-shell .about-dialog {
+  scrollbar-color: #5b4b82 #0c0e14;
+}
+
+.wallet-shell.wallet-shell ::-webkit-scrollbar-thumb {
+  background: #5b4b82aa;
+}
+
+.wallet-shell.wallet-shell button:focus-visible,
+.wallet-shell.wallet-shell a:focus-visible,
+.wallet-shell.wallet-shell input:focus-visible,
+.wallet-shell.wallet-shell textarea:focus-visible,
+.wallet-shell.wallet-shell select:focus-visible {
+  outline-color: #ab98ff;
+}
+
+/* GitHub Pages wallet palette */
+.wallet-shell.wallet-shell {
+  --wallet-ink: #e8eaf2;
+  --wallet-muted: #a4a8b7;
+  --wallet-navy: #f2efff;
+  --wallet-purple: #9c87ff;
+  --wallet-lavender: #30284a;
+  --wallet-border: #292b36;
+  --wallet-surface: #151720;
+  --wallet-page: #0c0e14;
+  --clayde-background: #0c0e14;
+  --clayde-topbar: #11131b;
+  --clayde-surface: #151720;
+  --clayde-raised: #191a24;
+  --clayde-border: #292b36;
+  --clayde-text: #f2efff;
+  --clayde-muted: #aaa4bd;
+  --clayde-purple: #9c87ff;
+  --clayde-purple-soft: #30284a;
+  --clayde-burgundy: #46202d;
+  --clayde-burgundy-text: #ffc5cc;
+  color: #e8eaf2;
+  background: #0c0e14;
+}
+
+.wallet-trust-home-shell.wallet-trust-home-shell,
+.wallet-asset-detail-shell.wallet-asset-detail-shell,
+.wallet-nft-shell.wallet-nft-shell {
+  --clayde-background: #0c0e14;
+  --clayde-topbar: #11131b;
+  --clayde-surface: #151720;
+  --clayde-raised: #191a24;
+  --clayde-border: #292b36;
+  --clayde-text: #f2efff;
+  --clayde-muted: #aaa4bd;
+  --clayde-purple: #9c87ff;
+  --clayde-purple-soft: #30284a;
+  --clayde-burgundy: #46202d;
+  --clayde-burgundy-text: #ffc5cc;
+}
+
+.wallet-shell.wallet-shell .wallet-main,
+.wallet-shell.wallet-shell .wallet-topbar,
+.wallet-shell.wallet-shell .wallet-bottom-nav {
+  color: #e8eaf2;
+  background: transparent;
+}
+
+.wallet-shell.wallet-shell .wallet-sidebar {
+  border-color: #252833;
+  color: #e8eaf2;
+  background: #11131b;
+}
+
+.wallet-shell.wallet-shell .panel,
+.wallet-shell.wallet-shell .wallet-hero,
+.wallet-shell.wallet-shell .asset-card,
+.wallet-shell.wallet-shell .history-panel,
+.wallet-shell.wallet-shell .send-card,
+.wallet-shell.wallet-shell .receive-card,
+.wallet-shell.wallet-shell .settings-card,
+.wallet-shell.wallet-shell .wallet-unlock,
+.wallet-shell.wallet-shell .market-explorer,
+.wallet-shell.wallet-shell .market-detail-dialog,
+.wallet-shell.wallet-shell .asset-detail-card,
+.wallet-shell.wallet-shell .asset-history-card,
+.wallet-shell.wallet-shell .recovery-card,
+.wallet-shell.wallet-shell .transfer-review {
+  border-color: #292b36;
+  color: #e8eaf2;
+  background-color: #151720;
+}
+
+.wallet-shell.wallet-shell .welcome-card,
+.wallet-shell.wallet-shell .access-card {
+  border-color: #252833;
+  color: #e8eaf2;
+  background: linear-gradient(145deg, #151720ed, #0e1018ef);
+}
+
+.wallet-shell.wallet-shell .wallet-brand,
+.wallet-shell.wallet-shell .wallet-topbar h1,
+.wallet-shell.wallet-shell .wallet-unlock h2,
+.wallet-shell.wallet-shell .welcome-card h1,
+.wallet-shell.wallet-shell .access-card h1,
+.wallet-shell.wallet-shell .history-heading h2,
+.wallet-shell.wallet-shell .settings-card h2,
+.wallet-shell.wallet-shell .section-intro h2,
+.wallet-shell.wallet-shell .trust-home-section-heading h2,
+.wallet-shell.wallet-shell .trust-home-asset-list h2,
+.wallet-shell.wallet-shell .trust-token-name,
+.wallet-shell.wallet-shell .asset-detail-identity h2,
+.wallet-shell.wallet-shell .asset-detail-price,
+.wallet-shell.wallet-shell .asset-detail-section-heading h3,
+.wallet-shell.wallet-shell .market-heading h2,
+.wallet-shell.wallet-shell .market-category-heading h3,
+.wallet-shell.wallet-shell .market-asset-name strong,
+.wallet-shell.wallet-shell .market-asset-value strong,
+.wallet-shell.wallet-shell .error-dialog h2,
+.wallet-shell.wallet-shell .about-dialog h2,
+.wallet-shell.wallet-shell .recovery-dialog h2,
+.wallet-shell.wallet-shell .secret-phrase-dialog h2,
+.wallet-shell.wallet-shell .incoming-transfer-dialog h2,
+.wallet-shell.wallet-shell .trade-sheet h2 {
+  color: #f2efff;
+}
+
+.wallet-shell.wallet-shell .wallet-brand small,
+.wallet-shell.wallet-shell .wallet-network,
+.wallet-shell.wallet-shell .wallet-mode,
+.wallet-shell.wallet-shell .wallet-unlock > p,
+.wallet-shell.wallet-shell .welcome-description,
+.wallet-shell.wallet-shell .access-description,
+.wallet-shell.wallet-shell .access-security,
+.wallet-shell.wallet-shell .welcome-privacy,
+.wallet-shell.wallet-shell .access-form label,
+.wallet-shell.wallet-shell .access-form small,
+.wallet-shell.wallet-shell .history-heading > span,
+.wallet-shell.wallet-shell .settings-card p,
+.wallet-shell.wallet-shell .trust-home-list-note,
+.wallet-shell.wallet-shell .trust-token-name small,
+.wallet-shell.wallet-shell .asset-detail-identity p,
+.wallet-shell.wallet-shell .asset-detail-network-note,
+.wallet-shell.wallet-shell .asset-detail-section > p,
+.wallet-shell.wallet-shell .asset-detail-metrics dt,
+.wallet-shell.wallet-shell .market-category-note,
+.wallet-shell.wallet-shell .market-disclaimer,
+.wallet-shell.wallet-shell .market-loading,
+.wallet-shell.wallet-shell .nft-card-info small,
+.wallet-shell.wallet-shell .nft-demo-disclaimer {
+  color: #aaa4bd;
+}
+
+.wallet-shell.wallet-shell .wallet-nav button,
+.wallet-shell.wallet-shell .wallet-nav a,
+.wallet-shell.wallet-shell .wallet-sidebar-footer > a,
+.wallet-shell.wallet-shell .wallet-sidebar-footer > button,
+.wallet-shell.wallet-shell .wallet-bottom-nav button {
+  border-color: transparent;
+  color: #a4a8b7;
+  background: transparent;
+}
+
+.wallet-shell.wallet-shell .wallet-nav button:hover,
+.wallet-shell.wallet-shell .wallet-nav button.active,
+.wallet-shell.wallet-shell .wallet-nav a:hover,
+.wallet-shell.wallet-shell .wallet-nav a.active,
+.wallet-shell.wallet-shell .wallet-sidebar-footer > a:hover,
+.wallet-shell.wallet-shell .wallet-sidebar-footer > button:hover,
+.wallet-shell.wallet-shell .wallet-switcher > button:hover,
+.wallet-shell.wallet-shell .wallet-switcher > button.is-active {
+  border-color: #3a3455;
+  color: #f7f6ff;
+  background: #242135;
+  box-shadow: inset 2px 0 #9c7cff;
+}
+
+.wallet-shell.wallet-shell button:not(.wallet-sidebar-backdrop):not(.trust-token-row):not(.market-asset-row):not(.nft-card):not(.wallet-nav button):not(.wallet-bottom-nav button):not(.wallet-switcher button):not(.market-tabs button):not(.market-category-heading button):not(.trust-home-section-heading button):not(.asset-detail-section-heading button):not(.asset-detail-history-error button):not(.asset-detail-range-picker button):not(.trust-home-nft-link):not(.brand-menu-toggle):not(.market-status button):not(:disabled) {
+  border-color: #40375a;
+  color: #e8e2ff;
+  background: linear-gradient(140deg, #211d30d9, #171821e8);
+  box-shadow: inset 0 1px #ffffff18, 0 8px 20px #00000038;
+}
+
+.wallet-shell.wallet-shell button:not(.wallet-sidebar-backdrop):not(.trust-token-row):not(.market-asset-row):not(.nft-card):not(.wallet-nav button):not(.wallet-bottom-nav button):not(.wallet-switcher button):not(.market-tabs button):not(.market-category-heading button):not(.trust-home-section-heading button):not(.asset-detail-section-heading button):not(.asset-detail-history-error button):not(.asset-detail-range-picker button):not(.trust-home-nft-link):not(.brand-menu-toggle):not(.market-status button):not(:disabled):hover {
+  border-color: #8065d6;
+  color: #fff;
+  background: linear-gradient(140deg, #302747, #222031);
+  box-shadow: inset 0 1px #ffffff24, 0 12px 26px #00000050;
+}
+
+.wallet-shell.wallet-shell button:disabled {
+  border-color: #302d40;
+  color: #777383;
+  background: #191a24;
+  box-shadow: none;
+}
+
+.wallet-shell.wallet-shell .welcome-action {
+  border-color: #292b36;
+  color: #e8eaf2;
+  background: linear-gradient(145deg, #191a24, #151720);
+}
+
+.wallet-shell.wallet-shell .welcome-action strong,
+.wallet-shell.wallet-shell .welcome-action small {
+  color: #f2efff;
+}
+
+.wallet-shell.wallet-shell .welcome-action-icon,
+.wallet-shell.wallet-shell .trust-home-promo-icon,
+.wallet-shell.wallet-shell .asset-detail-actions button > span,
+.wallet-shell.wallet-shell .receive-icon,
+.wallet-shell.wallet-shell .section-icon {
+  color: #c4b6ff;
+  background: #30284a;
+}
+
+.wallet-shell.wallet-shell .welcome-import .welcome-action-icon {
+  color: #79d8d0;
+  background: #16392f;
+}
+
+.wallet-shell.wallet-shell .welcome-import .welcome-arrow {
+  color: #79d8d0;
+  background: transparent;
+}
+
+.wallet-shell.wallet-shell .wallet-bottom-nav button.active {
+  color: #9c87ff;
+}
+
+.wallet-shell.wallet-shell .wallet-mode-tabs button.active {
+  border-color: #40375a;
+  color: #e9e4ff;
+  background: #3a3157;
+  box-shadow: none;
+}
+
+.wallet-shell.wallet-shell .trust-home-section-heading > button,
+.wallet-shell.wallet-shell .market-category-heading > button,
+.wallet-shell.wallet-shell .asset-detail-section-heading > button,
+.wallet-shell.wallet-shell .asset-detail-history-error button {
+  color: #b7a5ff;
+  background: transparent;
+  box-shadow: none;
+}
+
+.wallet-shell.wallet-shell .asset-detail-range-picker button {
+  border-color: #40375a;
+  color: #aaa4bd;
+  background: #191a24;
+  box-shadow: none;
+}
+
+.wallet-shell.wallet-shell .asset-detail-range-picker button:disabled {
+  color: #68637a;
+}
+
+.wallet-shell.wallet-shell .asset-detail-range-picker button.active {
+  border-color: #7658d6;
+  color: #fff;
+  background: linear-gradient(135deg, #6747c7, #8b67df);
+}
+
+.wallet-shell.wallet-shell .wallet-topbar .eyebrow,
+.wallet-shell.wallet-shell .eyebrow,
+.wallet-shell.wallet-shell .access-kicker,
+.wallet-shell.wallet-shell .market-kicker,
+.wallet-shell.wallet-shell .wallet-hero-copy > span,
+.wallet-shell.wallet-shell .asset-picker-kicker,
+.wallet-shell.wallet-shell .welcome-card h1 span,
+.wallet-shell.wallet-shell .welcome-arrow,
+.wallet-shell.wallet-shell .access-text-link,
+.wallet-shell.wallet-shell .welcome-saved-link,
+.wallet-shell.wallet-shell .wallet-footer a,
+.wallet-shell.wallet-shell .asset-detail-section-heading > button,
+.wallet-shell.wallet-shell .asset-detail-links a,
+.wallet-shell.wallet-shell .market-category-heading button {
+  color: #b7a5ff;
+}
+
+.wallet-shell.wallet-shell .wallet-hero,
+.wallet-shell.wallet-shell .asset-picker {
+  background: radial-gradient(ellipse at 82% -30%, #3b2b63 0, transparent 47%), #151620;
+}
+
+.wallet-shell.wallet-shell .asset-choice,
+.wallet-shell.wallet-shell .trust-token-row,
+.wallet-shell.wallet-shell .market-asset-row,
+.wallet-shell.wallet-shell .nft-card {
+  border-color: #333442;
+  color: #e8e7f1;
+  background: linear-gradient(140deg, #191a24, #171821);
+}
+
+.wallet-shell.wallet-shell .trust-token-row:hover,
+.wallet-shell.wallet-shell .trust-token-row.is-selected,
+.wallet-shell.wallet-shell .market-asset-row:hover,
+.wallet-shell.wallet-shell .market-asset-row.is-selected,
+.wallet-shell.wallet-shell .asset-choice:hover,
+.wallet-shell.wallet-shell .asset-choice:focus-visible {
+  border-color: #7967bd;
+  background: linear-gradient(140deg, #29243b, #222031);
+}
+
+.wallet-shell.wallet-shell .market-explorer {
+  --market-ink: #f2efff;
+  --market-muted: #aaa4bd;
+  --market-border: #292b36;
+  border-color: #292b36;
+  color: #f2efff;
+  background: #151720;
+}
+
+.wallet-shell.wallet-shell .market-popular-list .market-asset-row {
+  border-color: #333442;
+  background: #191a24;
+}
+
+.wallet-shell.wallet-shell .market-tabs button {
+  border-color: transparent;
+  color: #aaa4bd;
+  background: transparent;
+  box-shadow: none;
+}
+
+.wallet-shell.wallet-shell .market-tabs button.active {
+  border-color: #40375a;
+  color: #eee8ff;
+  background: #211d30;
+  box-shadow: inset 0 1px #ffffff12;
+}
+
+.wallet-shell.wallet-shell .market-tabs button.active::after {
+  background: #9c87ff;
+  box-shadow: 0 0 12px #9c87ff85;
+}
+
+.wallet-shell.wallet-shell .market-asset-value small.is-positive,
+.wallet-shell.wallet-shell .market-detail-dialog .is-positive,
+.wallet-shell.wallet-shell .asset-detail-change.is-positive,
+.wallet-shell.wallet-shell .amount-in {
+  color: #55d69a;
+}
+
+.wallet-shell.wallet-shell .market-asset-value small.is-negative,
+.wallet-shell.wallet-shell .market-detail-dialog .is-negative,
+.wallet-shell.wallet-shell .asset-detail-change.is-negative,
+.wallet-shell.wallet-shell .amount-out {
+  color: #ff7b88;
+}
+
+.wallet-shell.wallet-shell .asset-detail-chart-section {
+  border-color: #263756;
+  color: #e2e8fa;
+  background: #09172d;
+  box-shadow: 0 14px 34px #05030b70;
+}
+
+.wallet-shell.wallet-shell .asset-detail-range-picker button.active,
+.wallet-shell.wallet-shell .market-status button {
+  border-color: #7658d6;
+  color: #fff;
+  background: linear-gradient(135deg, #6747c7, #8b67df);
+}
+
+.wallet-shell.wallet-shell .asset-detail-chart-empty {
+  color: #b8b2ca;
+  background: repeating-linear-gradient(to bottom, transparent 0, transparent 47px, #ffffff12 48px);
+}
+
+.wallet-shell.wallet-shell .asset-detail-chart-labels,
+.wallet-shell.wallet-shell .asset-detail-status,
+.wallet-shell.wallet-shell .asset-detail-source,
+.wallet-shell.wallet-shell .asset-detail-section-heading > span,
+.wallet-shell.wallet-shell .asset-detail-test-balance {
+  color: #aaa4bd;
+}
+
+.wallet-shell.wallet-shell .asset-detail-balance,
+.wallet-shell.wallet-shell .asset-detail-section,
+.wallet-shell.wallet-shell .asset-detail-metrics > div,
+.wallet-shell.wallet-shell .asset-detail-transfer-list > a,
+.wallet-shell.wallet-shell .history-heading,
+.wallet-shell.wallet-shell table,
+.wallet-shell.wallet-shell td {
+  border-color: #292b36;
+}
+
+.wallet-shell.wallet-shell .asset-detail-history-note,
+.wallet-shell.wallet-shell .asset-detail-history-more,
+.wallet-shell.wallet-shell .asset-detail-links a,
+.wallet-shell.wallet-shell .asset-detail-links > span {
+  border-color: #40375a;
+  color: #c9b8ff;
+  background: #1d1b2b;
+}
+
+.wallet-shell.wallet-shell .wallet-asset-detail-shell .asset-detail-fixed-actions,
+.wallet-shell.wallet-shell .wallet-bottom-nav {
+  border-color: #292b36;
+}
+
+.wallet-shell.wallet-shell .send-form label,
+.wallet-shell.wallet-shell .section-intro p,
+.wallet-shell.wallet-shell .send-form small,
+.wallet-shell.wallet-shell .minimum-amount,
+.wallet-shell.wallet-shell .receive-network-note,
+.wallet-shell.wallet-shell .fee-summary span,
+.wallet-shell.wallet-shell .fee-summary small {
+  color: #a4a8b7;
+}
+
+.wallet-shell.wallet-shell input,
+.wallet-shell.wallet-shell select,
+.wallet-shell.wallet-shell textarea,
+.wallet-shell.wallet-shell .nft-search {
+  border-color: #353744;
+  color: #ededf4;
+  background: #10121a;
+}
+
+.wallet-shell.wallet-shell input::placeholder,
+.wallet-shell.wallet-shell textarea::placeholder,
+.wallet-shell.wallet-shell .nft-search input::placeholder {
+  color: #727584;
+}
+
+.wallet-shell.wallet-shell input:focus,
+.wallet-shell.wallet-shell select:focus,
+.wallet-shell.wallet-shell textarea:focus {
+  border-color: #8c75e1;
+  box-shadow: 0 0 0 3px #8c75e122;
+}
+
+.wallet-shell.wallet-shell th {
+  color: #9ea1b0;
+  background: #1b1d27;
+}
+
+.wallet-shell.wallet-shell tbody tr:hover {
+  background: #1c1e29;
+}
+
+.wallet-shell.wallet-shell .fee-summary {
+  border-color: #34313f;
+  color: #dedce8;
+  background: #1b1a24;
+}
+
+.wallet-shell.wallet-shell .fee-summary strong,
+.wallet-shell.wallet-shell .transfer-review dd {
+  color: #e8e2ff;
+}
+
+.wallet-shell.wallet-shell .receive-address,
+.wallet-shell.wallet-shell .receive-qr-placeholder {
+  border-color: #4a4658;
+  color: #e3e1ee;
+  background: #10121a;
+}
+
+.wallet-shell.wallet-shell .asset-detail-status.is-error,
+.wallet-shell.wallet-shell .asset-detail-history-error,
+.wallet-shell.wallet-shell .market-status.is-error,
+.wallet-shell.wallet-shell .fee-error,
+.wallet-shell.wallet-shell .nft-inline-error {
+  border-color: #663543;
+  color: #ffc5cc;
+  background: #46202d;
+}
+
+.wallet-shell.wallet-shell .market-status.is-stale,
+.wallet-shell.wallet-shell .history-warning {
+  border-color: #59451c;
+  color: #edcc82;
+  background: #332b1e;
+}
+
+.wallet-shell.wallet-shell .notice-banner {
+  border-color: #65d8b073;
+  color: #d8fff1;
+  background: #104a3b9c;
+}
+
+.wallet-shell.wallet-shell .tx-type.received {
+  color: #7be0b8;
+  background: #1a3b32;
+}
+
+.wallet-shell.wallet-shell .error-overlay,
+.wallet-shell.wallet-shell .about-overlay,
+.wallet-shell.wallet-shell .recovery-overlay,
+.wallet-shell.wallet-shell .secret-phrase-overlay,
+.wallet-shell.wallet-shell .incoming-transfer-overlay,
+.wallet-shell.wallet-shell .market-detail-overlay,
+.wallet-shell.wallet-shell .trade-overlay,
+.wallet-shell.wallet-shell .wallet-add-overlay {
+  background: #05060bcc;
+}
+
+.wallet-shell.wallet-shell .error-dialog,
+.wallet-shell.wallet-shell .about-dialog,
+.wallet-shell.wallet-shell .recovery-dialog,
+.wallet-shell.wallet-shell .secret-phrase-dialog,
+.wallet-shell.wallet-shell .incoming-transfer-dialog,
+.wallet-shell.wallet-shell .trade-sheet,
+.wallet-shell.wallet-shell .market-detail-dialog,
+.wallet-shell.wallet-shell .recovery-exit-confirm,
+.wallet-shell.wallet-shell .buy-dialog {
+  border-color: #3b3650;
+  color: #e8eaf2;
+  background: linear-gradient(145deg, #1a1928f7, #11131cf7);
+  box-shadow: 0 28px 80px #00000080, inset 0 1px #ffffff12;
+}
+
+.wallet-shell.wallet-shell .about-dialog section {
+  border-color: #2a2c39;
+  background: #11131b;
+}
+
+.wallet-shell.wallet-shell .recovery-words li {
+  border-color: #403a50;
+  color: #eeeaf8;
+  background: #191722;
+}
+
+.wallet-shell.wallet-shell .recovery-words li span,
+.wallet-shell.wallet-shell .about-dialog p,
+.wallet-shell.wallet-shell .incoming-transfer-dialog p {
+  color: #a1a3b0;
+}
+
+.wallet-shell.wallet-shell .recovery-copy-status,
+.wallet-shell.wallet-shell .incoming-transfer-kicker,
+.wallet-shell.wallet-shell .incoming-transfer-amount {
+  color: #75e0b0;
+}
+
+.wallet-shell.wallet-shell .incoming-transfer-icon {
+  color: #65d8a6;
+  background: #16392f;
+}
+
+.wallet-shell.wallet-shell .incoming-transfer-dialog.is-sent .incoming-transfer-icon {
+  color: #c4b4ff;
+  background: #302748;
+}
+
+.wallet-shell.wallet-shell .incoming-transfer-dialog.is-sent .incoming-transfer-amount {
+  color: #c4b4ff;
+}
+
+.wallet-shell.wallet-shell .wallet-access-main::before,
+.wallet-shell.wallet-shell .wallet-access-main::after {
+  border-color: #9c87ff1c;
+  background: radial-gradient(circle, #8a56ff30, #5238be12 45%, transparent 72%);
+}
+
+.wallet-shell.wallet-shell .wallet-access-main::before {
+  box-shadow: 0 0 0 38px #9c87ff0a, 0 0 0 78px #9c87ff05;
+}
+
+.wallet-shell.wallet-shell .wallet-switcher {
+  border-color: #252833;
+}
+
+.wallet-shell.wallet-shell .wallet-switcher-heading,
+.wallet-shell.wallet-shell .wallet-footer {
+  color: #858999;
+}
+
+.wallet-shell.wallet-shell .wallet-switcher > button > svg,
+.wallet-shell.wallet-shell .wallet-sidebar-footer > a:hover,
+.wallet-shell.wallet-shell .wallet-sidebar-footer > button:hover {
+  color: #aa99f0;
+}
+
+.wallet-shell.wallet-shell .wallet-switcher > button > small {
+  color: #8fe0bc;
+}
+
+.wallet-shell.wallet-shell .wallet-sidebar-backdrop {
+  background: #05060bb8;
+}
+
+.wallet-shell.wallet-shell .wallet-currency-control,
+.wallet-shell.wallet-shell .asset-detail-unit-price {
+  color: #aaa4bd;
+}
+
+.wallet-shell.wallet-shell .wallet-currency-control select {
+  border-color: #40375a;
+  color: #f2efff;
+  background: #191a24;
+}
+
+.wallet-shell.wallet-shell .wallet-currency-control > button {
+  border-color: #40375a;
+  color: #e8e2ff;
+  background: linear-gradient(145deg, #211d30, #171821);
+}
+
+.wallet-shell.wallet-shell .wallet-sidebar-footer > button {
+  border-color: #40375a;
+  background: linear-gradient(145deg, #211d30, #171821);
+}
+
+.wallet-shell.wallet-shell .trust-home-nft-link {
+  border-bottom-color: #292b36;
+  color: #c9b8ff;
+}
+
+.wallet-shell.wallet-shell .trust-home-nft-link svg,
+.wallet-shell.wallet-shell .welcome-privacy svg,
+.wallet-shell.wallet-shell .access-security svg {
+  color: #9c87ff;
+}
+
+.wallet-shell.wallet-shell .nft-demo-preview,
+.wallet-shell.wallet-shell .nft-demo-collection {
+  border-color: #3b3650;
+  background: #151720;
+}
+
+.wallet-shell.wallet-shell .nft-demo-badge,
+.wallet-shell.wallet-shell .nft-demo-preview > p span {
+  color: #c3aaff;
+}
+
+.wallet-shell.wallet-shell .nft-gallery-heading p,
+.wallet-shell.wallet-shell .nft-collection-heading h2,
+.wallet-shell.wallet-shell .nft-collection-heading span,
+.wallet-shell.wallet-shell .nft-search,
+.wallet-shell.wallet-shell .nft-search input {
+  color: #e6effe;
+}
+
+.wallet-shell.wallet-shell .nft-card-image,
+.wallet-shell.wallet-shell .market-asset-icon {
+  background-color: #11131b;
+}
+
+.wallet-shell.wallet-shell a,
+.wallet-shell.wallet-shell .link-button,
+.wallet-shell.wallet-shell .access-text-link,
+.wallet-shell.wallet-shell .welcome-saved-link,
+.wallet-shell.wallet-shell .market-category-heading button {
+  color: #b7a5ff;
+}
+
+.wallet-shell.wallet-shell button:focus-visible,
+.wallet-shell.wallet-shell a:focus-visible,
+.wallet-shell.wallet-shell input:focus-visible,
+.wallet-shell.wallet-shell textarea:focus-visible,
+.wallet-shell.wallet-shell select:focus-visible {
+  outline-color: #ab98ff;
+}
+
+.wallet-shell.wallet-shell {
+  scrollbar-color: #5b4b82 #0c0e14;
+}
+
+.wallet-shell.wallet-shell ::-webkit-scrollbar-thumb {
+  background: #5b4b82aa;
+}
+
+@media (max-width: 520px) {
+  .wallet-shell.wallet-shell .wallet-sidebar {
+    border-color: #252833;
+    background: #11131b;
+  }
+}
+
+.wallet-shell.wallet-shell .wallet-switcher > button {
+  border-color: transparent;
+  color: #a4a8b7;
+  background: transparent;
+  box-shadow: none;
+}
+
+.wallet-shell.wallet-shell .wallet-switcher > button:hover,
+.wallet-shell.wallet-shell .wallet-switcher > button.is-active {
+  border-color: #3a3455;
+  color: #f0edff;
+  background: #242135;
+}
+
+.wallet-shell.wallet-shell .trust-token-initials,
+.wallet-shell.wallet-shell .asset-detail-initials,
+.wallet-shell.wallet-shell .nft-card-image-empty {
+  color: #ded4ff;
+  background: #29223e;
+}
+
+.wallet-shell.wallet-shell .brand-mark {
+  background: linear-gradient(140deg, #6747c7, #9c72ed);
+}
+
+.wallet-shell.wallet-shell .trust-home-promo small,
+.wallet-shell.wallet-shell .trust-home-balance small,
+.wallet-shell.wallet-shell .trust-token-market-price small,
+.wallet-shell.wallet-shell .nft-network-disclaimer,
+.wallet-shell.wallet-shell .asset-detail-topbar-title small,
+.wallet-shell.wallet-shell .asset-detail-chart-labels,
+.wallet-shell.wallet-shell .asset-detail-status,
+.wallet-shell.wallet-shell .asset-detail-source,
+.wallet-shell.wallet-shell .wallet-currency-control {
+  color: #aaa4bd;
+}
+
+.wallet-shell.wallet-shell .history-sync {
+  border-color: #40355f;
+  color: #cfc4ff;
+  background: #272137;
+}
+
+.wallet-shell.wallet-shell .market-tabs button {
+  padding: 10px 14px;
+  border: 1px solid #b9d7ff45;
+  border-radius: 12px;
+  color: #c9d8ed;
+  background: #a9cfff12;
+  box-shadow: inset 0 1px #ffffff12;
+}
+
+.wallet-shell.wallet-shell .market-tabs button.active {
+  border-color: #c4b4ff80;
+  color: #f3edff;
+  background: linear-gradient(140deg, #a9ceff26, #a58bfa24);
+  box-shadow: inset 0 1px #ffffff20, 0 6px 16px #020b1a2e;
+}
+
+.wallet-shell.wallet-shell .market-tabs button.active::after {
+  right: 12px;
+  bottom: 0;
+  left: 12px;
+  border-radius: 999px;
+}
+
+.wallet-shell.wallet-shell .welcome-saved-link {
+  display: inline-flex;
+  min-height: 38px;
+  align-items: center;
+  justify-content: center;
+  margin: 15px auto 0;
+  padding: 9px 16px;
+  border: 1px solid #b9d7ff55;
+  border-radius: 999px;
+  color: #e4eaff;
+  background: linear-gradient(145deg, #a8ceff20, #b19dff1d);
+  box-shadow: inset 0 1px #ffffff20, 0 8px 18px #020b1a2e;
+  text-decoration: none;
+  backdrop-filter: blur(16px);
+}
+
+.wallet-shell.wallet-shell .welcome-saved-link:hover {
+  border-color: #d3c4ff9c;
+  color: #fff;
+  background: linear-gradient(145deg, #a8ceff32, #b19dff30);
+  text-decoration: none;
+  transform: translateY(-1px);
+}
+
+.wallet-shell.wallet-shell .trust-home-balance {
+  gap: 10px;
+  margin: 0 0 20px;
+  padding: 18px 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.wallet-shell.wallet-shell .trust-home-eyebrow {
+  color: #c6d8f1;
+}
+
+.wallet-shell.wallet-shell .trust-home-balance strong {
+  color: #fff !important;
+  font-size: clamp(34px, 7vw, 48px);
+  line-height: 1.08;
+}
+
+.wallet-shell.wallet-shell .trust-home-balance small,
+.wallet-shell.wallet-shell .trust-home-promo strong,
+.wallet-shell.wallet-shell .trust-home-market-link strong,
+.wallet-shell.wallet-shell .trust-home-section-heading h2,
+.wallet-shell.wallet-shell .trust-home-asset-list h2,
+.wallet-shell.wallet-shell .trust-token-name,
+.wallet-shell.wallet-shell .trust-token-market-price,
+.wallet-shell.wallet-shell .nft-card-info strong {
+  color: #edf4ff !important;
+}
+
+.wallet-shell.wallet-shell .trust-home-promo,
+.wallet-shell.wallet-shell .trust-home-asset-list,
+.wallet-shell.wallet-shell .trust-home-nfts,
+.wallet-shell.wallet-shell .trust-home-market-link,
+.wallet-shell.wallet-shell .nft-empty-message,
+.wallet-shell.wallet-shell .nft-gallery-empty,
+.wallet-shell.wallet-shell .nft-collection {
+  border-color: transparent;
+  color: #edf4ff;
+  background: transparent;
+  box-shadow: none;
+}
+
+.wallet-shell.wallet-shell .trust-home-promo {
+  border-radius: 0;
+  padding-right: 0;
+  padding-left: 0;
+}
+
+.wallet-shell.wallet-shell .trust-home-promo-icon,
+.wallet-shell.wallet-shell .trust-home-promo > button {
+  border-radius: 14px;
+}
+
+.wallet-shell.wallet-shell .trust-home-promo small,
+.wallet-shell.wallet-shell .trust-home-balance small,
+.wallet-shell.wallet-shell .trust-token-name small,
+.wallet-shell.wallet-shell .trust-token-market-price small,
+.wallet-shell.wallet-shell .trust-home-list-note,
+.wallet-shell.wallet-shell .nft-network-disclaimer,
+.wallet-shell.wallet-shell .nft-card-info small,
+.wallet-shell.wallet-shell .nft-empty-message {
+  color: #bdcce1;
+}
+
+.wallet-shell.wallet-shell .trust-home-promo-icon,
+.wallet-shell.wallet-shell .trust-home-promo > button,
+.wallet-shell.wallet-shell .asset-detail-actions button > span {
+  border: 1px solid #b5d3ff45;
+  color: #e8e2ff;
+  background: linear-gradient(145deg, #a9ceff2c, #a58bfa28);
+  box-shadow: inset 0 1px #ffffff1f, 0 8px 18px #020b1a30;
+}
+
+.wallet-shell.wallet-shell .trust-home-actions {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  margin: 0 0 30px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.wallet-shell.wallet-shell .asset-detail-actions {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  padding: 18px 0 8px;
+}
+
+.wallet-shell.wallet-shell .asset-detail-actions button {
+  display: grid;
+  min-width: 0;
+  min-height: 76px;
+  align-content: center;
+  justify-items: center;
+  gap: 7px;
+  padding: 9px 3px;
+  border: 1px solid #b9d7ff48;
+  border-radius: 16px;
+  color: #eaf2ff;
+  background: linear-gradient(145deg, #9fcaff1c, #b09bff18);
+  box-shadow: inset 0 1px #ffffff20, 0 8px 18px #020b1a2e;
+  font-size: 10px;
+}
+
+.wallet-shell.wallet-shell .asset-detail-actions button > span {
+  display: grid;
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: 0;
+  color: #e6deff;
+  background: transparent;
+  box-shadow: none;
+  font-size: 17px;
+  place-items: center;
+}
+
+.wallet-shell.wallet-shell .asset-detail-actions button:hover:not(:disabled) {
+  border-color: #d3c4ff9c;
+  background: linear-gradient(145deg, #a9ceff32, #b39eff31);
+  transform: translateY(-2px);
+}
+
+.wallet-shell.wallet-shell .asset-detail-actions button:disabled {
+  opacity: .52;
+}
+
+.wallet-shell.wallet-shell .asset-detail-actions-note {
+  margin: 0 0 18px;
+  color: #bdcce1;
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+.wallet-shell.wallet-shell .trust-home-actions button {
+  display: grid;
+  min-height: 82px;
+  align-content: center;
+  justify-items: center;
+  gap: 7px;
+  padding: 12px 8px;
+  border: 1px solid #b9d7ff48;
+  border-radius: 18px;
+  color: #eaf2ff;
+  background: linear-gradient(145deg, #9fcaff1c, #b09bff18);
+  box-shadow: inset 0 1px #ffffff20, 0 9px 22px #020b1a2e;
+  backdrop-filter: blur(18px);
+}
+
+.wallet-shell.wallet-shell .trust-home-actions button > span {
+  display: grid;
+  width: 25px;
+  height: 25px;
+  border: 0;
+  border-radius: 0;
+  color: #e6deff;
+  background: transparent;
+  box-shadow: none;
+  font-size: 19px;
+  place-items: center;
+}
+
+.wallet-shell.wallet-shell .trust-home-actions button:hover:not(:disabled) {
+  border-color: #d3c4ff9c;
+  background: linear-gradient(145deg, #a9ceff32, #b39eff31);
+  box-shadow: inset 0 1px #ffffff2a, 0 12px 26px #020b1a45;
+  transform: translateY(-2px);
+}
+
+.wallet-shell.wallet-shell .trust-token-row,
+.wallet-shell.wallet-shell .market-asset-row {
+  border: 1px solid #b3d2f32b;
+  border-radius: 15px;
+  color: #edf4ff;
+  background: #183251b8;
+}
+
+.wallet-shell.wallet-shell .trust-token-balance {
+  display: grid;
+  justify-items: end;
+  gap: 4px;
+  color: #f0f5ff;
+  font-size: 13px;
+  font-weight: 800;
+  text-align: right;
+}
+
+.wallet-shell.wallet-shell .trust-token-balance small {
+  color: #bdcce1;
+  font-size: 9px;
+  font-weight: 500;
+}
+
+.wallet-shell.wallet-shell .trust-home-nft-link {
+  display: flex;
+  width: 100%;
+  min-height: 56px;
+  align-items: center;
+  justify-content: space-between;
+  margin: 8px 0 22px;
+  padding: 0 3px;
+  border: 0;
+  border-bottom: 1px solid #b3d2f333;
+  border-radius: 0;
+  color: #e6deff;
+  background: transparent;
+  box-shadow: none;
+  font-size: 16px;
+  text-align: left;
+}
+
+.wallet-shell.wallet-shell .trust-home-nft-link strong {
+  font-weight: 800;
+}
+
+.wallet-shell.wallet-shell .trust-home-nft-link svg {
+  color: #c0adff;
+  font-size: 13px;
+  transition: transform .18s ease;
+}
+
+.wallet-shell.wallet-shell .trust-home-nft-link:hover svg {
+  transform: translateX(3px);
+}
+
+.wallet-shell.wallet-shell .trust-token-row.is-selected,
+.wallet-shell.wallet-shell .market-asset-row.is-selected,
+.wallet-shell.wallet-shell .trust-token-row:hover,
+.wallet-shell.wallet-shell .market-asset-row:hover {
+  border-color: #c4b4ff80;
+  background: linear-gradient(120deg, #294a6b, #302a59);
+}
+
+.wallet-shell.wallet-shell .market-asset-name strong,
+.wallet-shell.wallet-shell .market-asset-value strong,
+.wallet-shell.wallet-shell .market-detail-dialog h3,
+.wallet-shell.wallet-shell .market-detail-price,
+.wallet-shell.wallet-shell .market-category-heading h3,
+.wallet-shell.wallet-shell .market-tabs button.active {
+  color: #f3f7ff;
+}
+
+.wallet-shell.wallet-shell .market-asset-name small,
+.wallet-shell.wallet-shell .market-asset-value small,
+.wallet-shell.wallet-shell .market-no-quote,
+.wallet-shell.wallet-shell .market-disclaimer,
+.wallet-shell.wallet-shell .market-category-note,
+.wallet-shell.wallet-shell .market-currency,
+.wallet-shell.wallet-shell .market-loading {
+  color: #bdcce1;
+}
+
+.wallet-shell.wallet-shell .wallet-asset-detail-shell .asset-detail-topbar {
+  border-color: transparent;
+  color: #edf4ff;
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+
+.wallet-shell.wallet-shell .asset-detail-page,
+.wallet-shell.wallet-shell .asset-detail-overview,
+.wallet-shell.wallet-shell .asset-detail-section,
+.wallet-shell.wallet-shell .asset-detail-balance,
+.wallet-shell.wallet-shell .asset-detail-actions {
+  color: #edf4ff;
+}
+
+.wallet-shell.wallet-shell .asset-detail-identity h2,
+.wallet-shell.wallet-shell .asset-detail-price,
+.wallet-shell.wallet-shell .asset-detail-balance h3,
+.wallet-shell.wallet-shell .asset-detail-balance > div > span,
+.wallet-shell.wallet-shell .asset-detail-balance > strong,
+.wallet-shell.wallet-shell .asset-detail-test-balance strong,
+.wallet-shell.wallet-shell .asset-detail-section-heading h3,
+.wallet-shell.wallet-shell .asset-detail-metrics dd {
+  color: #f0f5ff !important;
+}
+
+.wallet-shell.wallet-shell .asset-detail-identity p,
+.wallet-shell.wallet-shell .asset-detail-change,
+.wallet-shell.wallet-shell .asset-detail-network-note,
+.wallet-shell.wallet-shell .asset-detail-balance .asset-detail-test-balance,
+.wallet-shell.wallet-shell .asset-detail-section-heading > span,
+.wallet-shell.wallet-shell .asset-detail-metrics dt,
+.wallet-shell.wallet-shell .asset-detail-section > p,
+.wallet-shell.wallet-shell .asset-detail-section .asset-detail-disclaimer,
+.wallet-shell.wallet-shell .asset-detail-activity-source {
+  color: #bfcee3 !important;
+}
+
+.wallet-shell.wallet-shell .asset-detail-chart-section {
+  border: 1px solid #aac9f145;
+  color: #eff5ff;
+  background:
+    radial-gradient(ellipse at 75% 0%, #53458b4a, transparent 45%),
+    linear-gradient(150deg, #102744, #0a192e);
+  box-shadow: inset 0 1px #ffffff14, 0 18px 38px #020b1a50;
+}
+
+.wallet-shell.wallet-shell .asset-detail-range-picker button {
+  color: #c0cee2;
+}
+
+.wallet-shell.wallet-shell .asset-detail-range-picker button.active {
+  border-color: #c4b3ff85;
+  color: #fff;
+  background: linear-gradient(135deg, #7355d7, #9578ea);
+}
+
+.wallet-shell.wallet-shell .asset-detail-range-picker button:disabled {
+  color: #91a2ba;
+}
+
+.wallet-shell.wallet-shell .asset-detail-chart-empty {
+  border: 1px solid #b3d2f326;
+  color: #c2d2e8;
+  background: repeating-linear-gradient(to bottom, #0e223c 0, #0e223c 47px, #ffffff17 48px);
+}
+
+.wallet-shell.wallet-shell .asset-detail-chart-labels,
+.wallet-shell.wallet-shell .asset-detail-status,
+.wallet-shell.wallet-shell .asset-detail-source {
+  color: #c0d0e7;
+}
+
+.wallet-shell.wallet-shell .asset-detail-status.is-error,
+.wallet-shell.wallet-shell .asset-detail-change.is-negative {
+  color: #ffabb7 !important;
+}
+
+.wallet-shell.wallet-shell .asset-detail-balance,
+.wallet-shell.wallet-shell .asset-detail-section,
+.wallet-shell.wallet-shell .asset-detail-metrics > div,
+.wallet-shell.wallet-shell .asset-detail-transfer-list > a {
+  border-color: #b3d2f33d;
+}
+
+.wallet-shell.wallet-shell .asset-detail-actions button,
+.wallet-shell.wallet-shell .asset-detail-transfer-list > a {
+  color: #e4edfc;
+}
+
+.wallet-shell.wallet-shell .asset-detail-history-note,
+.wallet-shell.wallet-shell .asset-detail-history-more,
+.wallet-shell.wallet-shell .asset-detail-links a,
+.wallet-shell.wallet-shell .asset-detail-links > span {
+  border-color: #b3d2f33d;
+  color: #d6cbff;
+  background: #172e4ae8;
+}
+
+.wallet-shell.wallet-shell .asset-detail-transfer-list > a > span:nth-child(2) small,
+.wallet-shell.wallet-shell .asset-detail-transfer-list > a > svg {
+  color: #bdcce1;
+}
+
+.wallet-shell.wallet-shell .asset-detail-fixed-actions {
+  border-color: #b3d2f34a;
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+
+.wallet-shell.wallet-shell .asset-detail-fixed-actions button,
+.wallet-shell.wallet-shell .primary-button,
+.wallet-shell.wallet-shell .access-primary {
+  border: 1px solid #b9d7ff55;
+  border-radius: 16px;
+  color: #f3f6ff;
+  background: linear-gradient(145deg, #a8ceff22, #b19dff20);
+  box-shadow: inset 0 1px #ffffff24, 0 9px 22px #020b1a38;
+  backdrop-filter: blur(18px);
+}
+
+.wallet-shell.wallet-shell .asset-detail-fixed-actions button + button,
+.wallet-shell.wallet-shell .secondary-button {
+  border: 1px solid #b9d7ff55;
+  border-radius: 16px;
+  color: #f3f6ff;
+  background: linear-gradient(145deg, #a8ceff22, #b19dff20);
+  box-shadow: inset 0 1px #ffffff24, 0 9px 22px #020b1a38;
+  backdrop-filter: blur(18px);
+}
+
+.wallet-shell.wallet-shell .wallet-unlock,
+.wallet-shell.wallet-shell .send-card,
+.wallet-shell.wallet-shell .receive-card,
+.wallet-shell.wallet-shell .settings-card,
+.wallet-shell.wallet-shell .history-panel,
+.wallet-shell.wallet-shell .transfer-review,
+.wallet-shell.wallet-shell .recovery-card {
+  border-color: transparent;
+  color: #edf4ff;
+  background: transparent;
+  box-shadow: none;
+}
+
+.wallet-shell.wallet-shell .fee-summary {
+  border-color: #b3d2f340;
+  border-radius: 16px;
+  color: #edf4ff;
+  background: #aecbff12;
+  box-shadow: inset 0 1px #ffffff14;
+}
+
+.wallet-shell.wallet-shell .section-intro h2,
+.wallet-shell.wallet-shell .receive-card h2,
+.wallet-shell.wallet-shell .settings-card h2,
+.wallet-shell.wallet-shell .transfer-review h3 {
+  color: #f3f7ff !important;
+}
+
+.wallet-shell.wallet-shell .section-intro p,
+.wallet-shell.wallet-shell .send-form label,
+.wallet-shell.wallet-shell .send-form small,
+.wallet-shell.wallet-shell .minimum-amount,
+.wallet-shell.wallet-shell .receive-card p,
+.wallet-shell.wallet-shell .receive-network-note,
+.wallet-shell.wallet-shell .fee-summary span,
+.wallet-shell.wallet-shell .fee-summary small {
+  color: #bdcce1 !important;
+}
+
+.wallet-shell.wallet-shell .send-form input,
+.wallet-shell.wallet-shell .send-form textarea,
+.wallet-shell.wallet-shell .send-form select,
+.wallet-shell.wallet-shell .access-form input,
+.wallet-shell.wallet-shell .access-form textarea,
+.wallet-shell.wallet-shell .access-form select,
+.wallet-shell.wallet-shell .nft-search {
+  border-color: #a9c8ef55;
+  color: #f0f5ff;
+  background: #091a30d9;
+}
+
+.wallet-shell.wallet-shell .send-form input::placeholder,
+.wallet-shell.wallet-shell .send-form textarea::placeholder,
+.wallet-shell.wallet-shell .access-form input::placeholder,
+.wallet-shell.wallet-shell .access-form textarea::placeholder,
+.wallet-shell.wallet-shell .nft-search input::placeholder {
+  color: #9fb3ce;
+}
+
+.wallet-shell.wallet-shell .send-form input:focus,
+.wallet-shell.wallet-shell .send-form textarea:focus,
+.wallet-shell.wallet-shell .send-form select:focus,
+.wallet-shell.wallet-shell .access-form input:focus,
+.wallet-shell.wallet-shell .access-form textarea:focus,
+.wallet-shell.wallet-shell .access-form select:focus {
+  border-color: #bba8ff;
+  box-shadow: 0 0 0 3px #a88aff30;
+}
+
+.wallet-shell.wallet-shell .fee-summary strong,
+.wallet-shell.wallet-shell .transfer-review dt,
+.wallet-shell.wallet-shell .transfer-review dd {
+  color: #edf4ff;
+}
+
+.wallet-shell.wallet-shell .receive-address {
+  border-color: #a9c8ef66;
+  color: #f2f6ff;
+  background: #091a30;
+}
+
+.wallet-shell.wallet-shell .notice-banner {
+  border: 1px solid #65d8b073;
+  color: #d8fff1;
+  background: #104a3b9c;
+}
+
+.wallet-shell.wallet-shell .fee-error,
+.wallet-shell.wallet-shell .asset-detail-history-error,
+.wallet-shell.wallet-shell .market-status.is-error {
+  border-color: #ff9aa855;
+  color: #ffd1d6;
+  background: #4a2535;
+}
+
+.wallet-shell.wallet-shell .history-panel table,
+.wallet-shell.wallet-shell table,
+.wallet-shell.wallet-shell td,
+.wallet-shell.wallet-shell .history-heading {
+  border-color: #b3d2f333;
+  color: #e4edfc;
+}
+
+.wallet-shell.wallet-shell th {
+  color: #d1def0;
+  background: #102542;
+}
+
+.wallet-shell.wallet-shell tbody tr:hover {
+  background: #9bc7ff15;
+}
+
+.wallet-shell.wallet-shell .history-warning,
+.wallet-shell.wallet-shell .history-sync {
+  border-color: #d2b97755;
+  color: #ffe8ad;
+  background: #59451c66;
+}
+
+.wallet-shell.wallet-shell .nft-gallery-heading p,
+.wallet-shell.wallet-shell .nft-collection-heading h2,
+.wallet-shell.wallet-shell .nft-collection-heading span,
+.wallet-shell.wallet-shell .nft-search,
+.wallet-shell.wallet-shell .nft-search input {
+  color: #e6effe;
+}
+
+.wallet-shell.wallet-shell .nft-gallery-grid .nft-card-info > span,
+.wallet-shell.wallet-shell .nft-demo-disclaimer,
+.wallet-shell.wallet-shell .nft-gallery-empty {
+  color: #c1d0e5;
+}
+
+.wallet-shell.wallet-shell .wallet-view-nfts,
+.wallet-shell.wallet-shell .nft-demo-preview,
+.wallet-shell.wallet-shell .nft-demo-collection {
+  border-color: transparent;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.wallet-shell.wallet-shell .nft-card {
+  border-color: #b3d2f34a;
+  border-radius: 18px;
+  color: #edf4ff;
+  background: #a9cfff0d;
+  box-shadow: 0 8px 20px #020b1a22;
+}
+
+.wallet-shell.wallet-shell .nft-gallery-heading,
+.wallet-shell.wallet-shell .nft-search {
+  background: transparent;
+}
+
+.wallet-shell.wallet-shell .error-dialog,
+.wallet-shell.wallet-shell .about-dialog,
+.wallet-shell.wallet-shell .recovery-dialog,
+.wallet-shell.wallet-shell .secret-phrase-dialog,
+.wallet-shell.wallet-shell .incoming-transfer-dialog,
+.wallet-shell.wallet-shell .trade-sheet,
+.wallet-shell.wallet-shell .market-detail-dialog,
+.wallet-shell.wallet-shell .recovery-exit-confirm {
+  border-color: #b3d2f355;
+  color: #edf4ff;
+  background: linear-gradient(145deg, #193452f7, #10213bf7);
+  box-shadow: 0 28px 80px #02071380, inset 0 1px #ffffff18;
+}
+
+.wallet-shell.wallet-shell .about-dialog {
+  border-radius: 26px;
+}
+
+.wallet-shell.wallet-shell .about-dialog section {
+  padding: 14px;
+  border: 1px solid #b3d2f32b;
+  border-radius: 16px;
+  background: #a9cfff0a;
+}
+
+.wallet-shell.wallet-shell .wallet-sidebar-footer > button {
+  border: 1px solid #b9d7ff45;
+  border-radius: 14px;
+  background: linear-gradient(145deg, #a8ceff1c, #b19dff17);
+  box-shadow: inset 0 1px #ffffff18;
+}
+
+.wallet-shell.wallet-shell .wallet-sidebar-footer > button:hover {
+  border-color: #d3c4ff86;
+  background: linear-gradient(145deg, #a8ceff30, #b19dff2c);
+}
+
+.wallet-shell.wallet-shell .error-dialog h2,
+.wallet-shell.wallet-shell .about-dialog h2,
+.wallet-shell.wallet-shell .recovery-dialog h2,
+.wallet-shell.wallet-shell .secret-phrase-dialog h2,
+.wallet-shell.wallet-shell .incoming-transfer-dialog h2,
+.wallet-shell.wallet-shell .trade-sheet h2,
+.wallet-shell.wallet-shell .market-detail-dialog h3 {
+  color: #f3f7ff;
+}
+
+.wallet-shell.wallet-shell a,
+.wallet-shell.wallet-shell .link-button,
+.wallet-shell.wallet-shell .access-text-link,
+.wallet-shell.wallet-shell .welcome-saved-link,
+.wallet-shell.wallet-shell .market-category-heading button {
+  color: #d0c3ff;
+}
+
+.wallet-shell.wallet-shell button:focus-visible,
+.wallet-shell.wallet-shell a:focus-visible,
+.wallet-shell.wallet-shell input:focus-visible,
+.wallet-shell.wallet-shell textarea:focus-visible,
+.wallet-shell.wallet-shell select:focus-visible {
+  outline: 2px solid #c9b8ff;
+  outline-offset: 3px;
+}
+
+.wallet-shell.wallet-shell {
+  scrollbar-color: #8fa9c8 #0b1c34;
+  scrollbar-width: thin;
+}
+
+.wallet-shell.wallet-shell ::-webkit-scrollbar {
+  width: 8px;
+}
+
+.wallet-shell.wallet-shell ::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.wallet-shell.wallet-shell ::-webkit-scrollbar-thumb {
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background: #8fa9c8aa;
+  background-clip: padding-box;
+}
+
+@media (max-width: 640px) {
+  .wallet-shell.wallet-shell .trust-home-actions {
+    gap: 8px;
+  }
+
+  .wallet-shell.wallet-shell .trust-home-balance {
+    padding: 14px 0;
+  }
+}
+
+.wallet-shell.wallet-shell button:not(.wallet-sidebar-backdrop) {
+  border-radius: 14px;
+}
+
+/* Keep this palette last so legacy route styles cannot reintroduce blue surfaces. */
+.wallet-shell.wallet-shell {
+  color: #e8eaf2;
+  background: #0c0e14;
+}
+
+.wallet-shell.wallet-shell .wallet-main,
+.wallet-shell.wallet-shell .wallet-topbar {
+  color: #e8eaf2;
+  background: transparent;
+}
+
+.wallet-shell.wallet-shell .wallet-sidebar {
+  border-color: #252833;
+  color: #e8eaf2;
+  background: #11131b;
+}
+
+.wallet-shell.wallet-shell .about-overlay,
+.wallet-shell.wallet-shell .error-overlay,
+.wallet-shell.wallet-shell .recovery-overlay,
+.wallet-shell.wallet-shell .secret-phrase-overlay,
+.wallet-shell.wallet-shell .incoming-transfer-overlay,
+.wallet-shell.wallet-shell .market-detail-overlay,
+.wallet-shell.wallet-shell .trade-overlay {
+  background: #05060bcc;
+}
+
+.wallet-shell.wallet-shell .about-dialog,
+.wallet-shell.wallet-shell .error-dialog,
+.wallet-shell.wallet-shell .recovery-dialog,
+.wallet-shell.wallet-shell .secret-phrase-dialog,
+.wallet-shell.wallet-shell .incoming-transfer-dialog,
+.wallet-shell.wallet-shell .trade-sheet,
+.wallet-shell.wallet-shell .market-detail-dialog,
+.wallet-shell.wallet-shell .recovery-exit-confirm,
+.wallet-shell.wallet-shell .buy-dialog {
+  border-color: #3b3650;
+  color: #e8eaf2;
+  background: linear-gradient(145deg, #1a1928f7, #11131cf7);
+  box-shadow: 0 28px 80px #00000080, inset 0 1px #ffffff12;
+}
+
+.wallet-shell.wallet-shell .about-dialog section {
+  border-color: #2a2c39;
+  color: #e8eaf2;
+  background: #151720;
+}
+
+.wallet-shell.wallet-shell .about-dialog h2,
+.wallet-shell.wallet-shell .about-dialog h3,
+.wallet-shell.wallet-shell .error-dialog h2,
+.wallet-shell.wallet-shell .recovery-dialog h2,
+.wallet-shell.wallet-shell .secret-phrase-dialog h2,
+.wallet-shell.wallet-shell .incoming-transfer-dialog h2,
+.wallet-shell.wallet-shell .trade-sheet h2 {
+  color: #f2efff;
+}
+
+.wallet-shell.wallet-shell .about-dialog p,
+.wallet-shell.wallet-shell .recovery-heading p {
+  color: #aaa4bd;
+}
+
+.wallet-shell.wallet-shell .wallet-hero,
+.wallet-shell.wallet-shell .asset-card,
+.wallet-shell.wallet-shell .asset-picker,
+.wallet-shell.wallet-shell .send-card,
+.wallet-shell.wallet-shell .receive-card,
+.wallet-shell.wallet-shell .settings-card,
+.wallet-shell.wallet-shell .wallet-unlock,
+.wallet-shell.wallet-shell .market-explorer,
+.wallet-shell.wallet-shell .market-detail-dialog,
+.wallet-shell.wallet-shell .history-panel {
+  border-color: #292b36;
+  color: #e8eaf2;
+  background-color: #151720;
+}
+
+.wallet-shell.wallet-shell .wallet-hero,
+.wallet-shell.wallet-shell .asset-picker {
+  background: radial-gradient(ellipse at 82% -30%, #3b2b63 0, transparent 47%), #151620;
+}
+
+.wallet-shell.wallet-shell .trust-token-row,
+.wallet-shell.wallet-shell .market-asset-row,
+.wallet-shell.wallet-shell .nft-card {
+  border-color: #333442;
+  color: #e8e7f1;
+  background: linear-gradient(145deg, #191a24, #151720);
+}
+
+.wallet-shell.wallet-shell .trust-token-row:hover,
+.wallet-shell.wallet-shell .trust-token-row.is-selected,
+.wallet-shell.wallet-shell .market-asset-row:hover,
+.wallet-shell.wallet-shell .market-asset-row.is-selected {
+  border-color: #665388;
+  color: #f2efff;
+  background: linear-gradient(120deg, #30284a, #211d30);
+}
+
+.wallet-shell.wallet-shell .market-popular-list .market-asset-row {
+  border-color: #333442;
+  background: #191a24;
+}
+
+.wallet-shell.wallet-shell .market-explorer {
+  --market-ink: #f2efff;
+  --market-muted: #aaa4bd;
+  --market-border: #292b36;
+  color: #f2efff;
+  background: #151720;
+}
+
+.wallet-shell.wallet-shell button:not(.wallet-sidebar-backdrop):not(.trust-token-row):not(.market-asset-row):not(.nft-card):not(.wallet-nav button):not(.wallet-bottom-nav button):not(.wallet-switcher button):not(.market-tabs button):not(.market-category-heading button):not(.trust-home-section-heading button):not(.asset-detail-section-heading button):not(.asset-detail-history-error button):not(.asset-detail-range-picker button):not(.trust-home-nft-link):not(.brand-menu-toggle):not(.market-status button):not(:disabled) {
+  border-color: #40375a;
+  color: #e8e2ff;
+  background: linear-gradient(145deg, #211d30e8, #171821e8);
+  box-shadow: inset 0 1px #ffffff18, 0 8px 20px #00000038;
+}
+
+.wallet-shell.wallet-shell button:not(.wallet-sidebar-backdrop):not(.trust-token-row):not(.market-asset-row):not(.nft-card):not(.wallet-nav button):not(.wallet-bottom-nav button):not(.wallet-switcher button):not(.market-tabs button):not(.market-category-heading button):not(.trust-home-section-heading button):not(.asset-detail-section-heading button):not(.asset-detail-history-error button):not(.asset-detail-range-picker button):not(.trust-home-nft-link):not(.brand-menu-toggle):not(.market-status button):not(:disabled):hover {
+  border-color: #8065d6;
+  color: #fff;
+  background: linear-gradient(145deg, #302747, #222031);
+  box-shadow: inset 0 1px #ffffff24, 0 12px 26px #00000050;
+}
+
+.wallet-shell.wallet-shell button:disabled {
+  border-color: #302d40;
+  color: #777383;
+  background: #191a24;
+  box-shadow: none;
+}
+
+.wallet-shell.wallet-shell .trust-home-actions button,
+.wallet-shell.wallet-shell .asset-detail-actions button,
+.wallet-shell.wallet-shell .asset-detail-fixed-actions button,
+.wallet-shell.wallet-shell .primary-button,
+.wallet-shell.wallet-shell .secondary-button,
+.wallet-shell.wallet-shell .access-primary,
+.wallet-shell.wallet-shell .welcome-action {
+  border-color: #40375a;
+  color: #e8e2ff;
+  background: linear-gradient(145deg, #211d30e8, #171821e8);
+  box-shadow: inset 0 1px #ffffff18, 0 8px 20px #00000038;
+}
+
+.wallet-shell.wallet-shell .trust-home-actions button:hover:not(:disabled),
+.wallet-shell.wallet-shell .asset-detail-actions button:hover:not(:disabled),
+.wallet-shell.wallet-shell .asset-detail-fixed-actions button:hover:not(:disabled),
+.wallet-shell.wallet-shell .primary-button:hover:not(:disabled),
+.wallet-shell.wallet-shell .secondary-button:hover:not(:disabled),
+.wallet-shell.wallet-shell .access-primary:hover:not(:disabled),
+.wallet-shell.wallet-shell .welcome-action:hover:not(:disabled) {
+  border-color: #8065d6;
+  color: #fff;
+  background: linear-gradient(145deg, #302747, #222031);
+}
+
+.wallet-shell.wallet-shell .trust-home-nft-link,
+.wallet-shell.wallet-shell .trust-home-market-link {
+  border-color: #333442;
+  color: #e8e2ff;
+  background: linear-gradient(145deg, #191a24, #151720);
+}
+
+.wallet-shell.wallet-shell .wallet-nav button,
+.wallet-shell.wallet-shell .wallet-nav a,
+.wallet-shell.wallet-shell .wallet-bottom-nav button,
+.wallet-shell.wallet-shell .wallet-switcher > button,
+.wallet-shell.wallet-shell .market-tabs button,
+.wallet-shell.wallet-shell .market-category-heading > button,
+.wallet-shell.wallet-shell .trust-home-section-heading > button,
+.wallet-shell.wallet-shell .asset-detail-section-heading > button,
+.wallet-shell.wallet-shell .asset-detail-history-error button,
+.wallet-shell.wallet-shell .asset-detail-range-picker button {
+  border-color: transparent;
+  color: #a4a8b7;
+  background: transparent;
+  box-shadow: none;
+}
+
+.wallet-shell.wallet-shell .wallet-nav button:hover,
+.wallet-shell.wallet-shell .wallet-nav button.active,
+.wallet-shell.wallet-shell .wallet-nav a:hover,
+.wallet-shell.wallet-shell .wallet-nav a.active,
+.wallet-shell.wallet-shell .wallet-switcher > button:hover,
+.wallet-shell.wallet-shell .wallet-switcher > button.is-active {
+  border-color: #3a3455;
+  color: #f7f6ff;
+  background: #242135;
+  box-shadow: inset 2px 0 #9c7cff;
+}
+
+.wallet-shell.wallet-shell .wallet-bottom-nav button.active,
+.wallet-shell.wallet-shell .market-tabs button.active,
+.wallet-shell.wallet-shell .asset-detail-range-picker button.active {
+  border-color: #665388;
+  color: #eee8ff;
+  background: #30284a;
+}
+
+.wallet-shell.wallet-shell .market-status button {
+  border-color: #7658d6;
+  color: #fff;
+  background: linear-gradient(135deg, #6747c7, #8b67df);
+}
+
+.wallet-shell.wallet-shell .send-form input,
+.wallet-shell.wallet-shell .send-form textarea,
+.wallet-shell.wallet-shell .send-form select,
+.wallet-shell.wallet-shell .access-form input,
+.wallet-shell.wallet-shell .access-form textarea,
+.wallet-shell.wallet-shell .access-form select,
+.wallet-shell.wallet-shell .wallet-currency-control select,
+.wallet-shell.wallet-shell .receive-address,
+.wallet-shell.wallet-shell .nft-search {
+  border-color: #353744;
+  color: #ededf4;
+  background: #10121a;
+}
+
+.wallet-shell.wallet-shell .send-form input::placeholder,
+.wallet-shell.wallet-shell .send-form textarea::placeholder,
+.wallet-shell.wallet-shell .access-form input::placeholder,
+.wallet-shell.wallet-shell .access-form textarea::placeholder,
+.wallet-shell.wallet-shell .nft-search input::placeholder {
+  color: #727584;
+}
+
+.wallet-shell.wallet-shell .send-form input:focus,
+.wallet-shell.wallet-shell .send-form textarea:focus,
+.wallet-shell.wallet-shell .send-form select:focus,
+.wallet-shell.wallet-shell .access-form input:focus,
+.wallet-shell.wallet-shell .access-form textarea:focus,
+.wallet-shell.wallet-shell .access-form select:focus {
+  border-color: #8c75e1;
+  box-shadow: 0 0 0 3px #8c75e122;
+}
+
+.wallet-shell.wallet-shell .receive-address {
+  border-color: #4a4658;
+  color: #e3e1ee;
+  background: #10121a;
+}
+
+.wallet-shell.wallet-shell .fee-summary {
+  border-color: #34313f;
+  color: #dedce8;
+  background: #1b1a24;
+}
+
+.wallet-shell.wallet-shell .asset-detail-section,
+.wallet-shell.wallet-shell .asset-detail-balance,
+.wallet-shell.wallet-shell .asset-detail-transfer-list > a,
+.wallet-shell.wallet-shell .history-heading,
+.wallet-shell.wallet-shell td {
+  border-color: #292b36;
+}
+
+.wallet-shell.wallet-shell .asset-detail-section,
+.wallet-shell.wallet-shell .asset-detail-balance {
+  color: #e8eaf2;
+  background: transparent;
+}
+
+.wallet-shell.wallet-shell .asset-detail-chart-section {
+  border-color: #333442;
+  color: #e2e8fa;
+  background: radial-gradient(ellipse at 75% 0%, #30284a44, transparent 48%), linear-gradient(150deg, #171821, #101116);
+}
+
+.wallet-shell.wallet-shell .asset-detail-chart-empty {
+  border-color: #333442;
+  color: #aaa4bd;
+  background: repeating-linear-gradient(to bottom, #151720 0, #151720 47px, #ffffff12 48px);
+}
+
+.wallet-shell.wallet-shell .asset-detail-transfer-list > a {
+  color: #e8eaf2;
+}
+
+.wallet-shell.wallet-shell .asset-transfer-direction {
+  color: #176b4a;
+  background: #e9f7f0;
+}
+
+.wallet-shell.wallet-shell .asset-transfer-direction.sent {
+  color: #923b4b;
+  background: #fff0f1;
+}
+
+.wallet-shell.wallet-shell .asset-detail-status.is-error,
+.wallet-shell.wallet-shell .asset-detail-history-error,
+.wallet-shell.wallet-shell .market-status.is-error,
+.wallet-shell.wallet-shell .fee-error,
+.wallet-shell.wallet-shell .nft-inline-error {
+  border-color: #663543;
+  color: #ffc5cc;
+  background: #46202d;
+}
+
+.wallet-shell.wallet-shell .history-warning,
+.wallet-shell.wallet-shell .market-status.is-stale {
+  border-color: #59451c;
+  color: #edcc82;
+  background: #332b1e;
+}
+
+.wallet-shell.wallet-shell .asset-detail-change.is-positive,
+.wallet-shell.wallet-shell .market-asset-value small.is-positive,
+.wallet-shell.wallet-shell .market-detail-dialog .is-positive {
+  color: #55d69a;
+}
+
+.wallet-shell.wallet-shell .asset-detail-change.is-negative,
+.wallet-shell.wallet-shell .market-asset-value small.is-negative,
+.wallet-shell.wallet-shell .market-detail-dialog .is-negative {
+  color: #ff7b88;
+}
+
+.wallet-shell.wallet-shell .wallet-switcher > button > small {
+  color: #8fe0bc;
+}
+
+.wallet-shell.wallet-shell button:focus-visible,
+.wallet-shell.wallet-shell a:focus-visible,
+.wallet-shell.wallet-shell input:focus-visible,
+.wallet-shell.wallet-shell textarea:focus-visible,
+.wallet-shell.wallet-shell select:focus-visible {
+  outline-color: #ab98ff;
+}
+
+.wallet-shell.wallet-shell,
+.wallet-shell.wallet-shell .about-dialog {
+  scrollbar-color: #5b4b82 #0c0e14;
+}
+
+.wallet-shell.wallet-shell ::-webkit-scrollbar-thumb {
+  background: #5b4b82aa;
+}
+
+@media (max-width: 520px) {
+  .wallet-shell.wallet-shell .wallet-sidebar {
+    border-color: #252833;
+    background: #11131b;
+  }
+}
+
+.wallet-shell.wallet-shell .wallet-brand,
+.wallet-shell.wallet-shell .wallet-topbar h1,
+.wallet-shell.wallet-shell .wallet-unlock h2,
+.wallet-shell.wallet-shell .welcome-card h1,
+.wallet-shell.wallet-shell .access-card h1,
+.wallet-shell.wallet-shell .history-heading h2,
+.wallet-shell.wallet-shell .settings-card h2,
+.wallet-shell.wallet-shell .section-intro h2,
+.wallet-shell.wallet-shell .trust-home-section-heading h2,
+.wallet-shell.wallet-shell .trust-home-asset-list h2,
+.wallet-shell.wallet-shell .asset-detail-identity h2,
+.wallet-shell.wallet-shell .asset-detail-price,
+.wallet-shell.wallet-shell .asset-detail-section-heading h3,
+.wallet-shell.wallet-shell .market-heading h2,
+.wallet-shell.wallet-shell .market-category-heading h3 {
+  color: #f2efff;
+}
+
+.wallet-shell.wallet-shell .wallet-brand small,
+.wallet-shell.wallet-shell .wallet-network,
+.wallet-shell.wallet-shell .wallet-mode,
+.wallet-shell.wallet-shell .wallet-unlock > p,
+.wallet-shell.wallet-shell .welcome-description,
+.wallet-shell.wallet-shell .access-description,
+.wallet-shell.wallet-shell .access-security,
+.wallet-shell.wallet-shell .welcome-privacy,
+.wallet-shell.wallet-shell .history-heading > span,
+.wallet-shell.wallet-shell .settings-card p,
+.wallet-shell.wallet-shell .trust-home-eyebrow,
+.wallet-shell.wallet-shell .trust-home-promo small,
+.wallet-shell.wallet-shell .trust-home-balance small,
+.wallet-shell.wallet-shell .trust-token-name small,
+.wallet-shell.wallet-shell .trust-token-market-price small,
+.wallet-shell.wallet-shell .trust-home-list-note,
+.wallet-shell.wallet-shell .nft-network-disclaimer,
+.wallet-shell.wallet-shell .nft-card-info small,
+.wallet-shell.wallet-shell .asset-detail-topbar-title small,
+.wallet-shell.wallet-shell .asset-detail-identity p,
+.wallet-shell.wallet-shell .asset-detail-change,
+.wallet-shell.wallet-shell .asset-detail-network-note,
+.wallet-shell.wallet-shell .asset-detail-unit-price,
+.wallet-shell.wallet-shell .asset-detail-section-heading > span,
+.wallet-shell.wallet-shell .asset-detail-metrics dt,
+.wallet-shell.wallet-shell .asset-detail-section > p,
+.wallet-shell.wallet-shell .asset-detail-disclaimer,
+.wallet-shell.wallet-shell .asset-detail-activity-source,
+.wallet-shell.wallet-shell .send-form label,
+.wallet-shell.wallet-shell .send-form small,
+.wallet-shell.wallet-shell .minimum-amount,
+.wallet-shell.wallet-shell .receive-card p,
+.wallet-shell.wallet-shell .receive-network-note,
+.wallet-shell.wallet-shell .fee-summary span,
+.wallet-shell.wallet-shell .fee-summary small {
+  color: #aaa4bd !important;
+}
+
+.wallet-shell.wallet-shell .wallet-nav button,
+.wallet-shell.wallet-shell .wallet-nav a,
+.wallet-shell.wallet-shell .wallet-sidebar-footer > a,
+.wallet-shell.wallet-shell .wallet-sidebar-footer > button,
+.wallet-shell.wallet-shell .wallet-bottom-nav button {
+  color: #a4a8b7;
+}
+
+.wallet-shell.wallet-shell .wallet-bottom-nav button.active,
+.wallet-shell.wallet-shell .wallet-switcher > button > svg,
+.wallet-shell.wallet-shell .wallet-topbar .eyebrow,
+.wallet-shell.wallet-shell .access-kicker,
+.wallet-shell.wallet-shell .market-kicker,
+.wallet-shell.wallet-shell .welcome-card h1 span,
+.wallet-shell.wallet-shell .welcome-arrow,
+.wallet-shell.wallet-shell .access-text-link,
+.wallet-shell.wallet-shell .welcome-saved-link,
+.wallet-shell.wallet-shell .asset-detail-section-heading > button,
+.wallet-shell.wallet-shell .market-category-heading > button,
+.wallet-shell.wallet-shell .trust-home-section-heading > button {
+  color: #b7a5ff;
+}
+
+.wallet-shell.wallet-shell .about-dialog h3 {
+  color: #d7ceff;
+}
+
+.wallet-shell.wallet-shell .trust-home-section-heading > button {
+  color: #d0c3ff;
+  background: linear-gradient(145deg, #211d30e8, #171821e8);
+  box-shadow: inset 0 1px #ffffff18, 0 8px 20px #00000038;
+}
+
+.wallet-shell.wallet-shell .trust-home-section-heading > button:hover {
+  border-color: #8065d6;
+  color: #f4efff;
+  background: linear-gradient(145deg, #302747, #222031);
+}
+
+.wallet-shell.wallet-shell .trust-token-row {
+  border-color: #30313d;
+  color: #e8eaf2;
+  background: linear-gradient(145deg, #191a24, #151720);
+}
+
+.wallet-shell.wallet-shell .trust-token-row:hover,
+.wallet-shell.wallet-shell .trust-token-row.is-selected {
+  border-color: #665388;
+  color: #f2efff;
+  background: linear-gradient(120deg, #29233b, #1b1b27);
+}
+
+.wallet-shell.wallet-shell .trust-token-balance {
+  color: #f2efff;
+}
+
+.wallet-shell.wallet-shell .trust-token-balance small {
+  color: #aaa4bd;
+}
+
+.wallet-shell.wallet-shell .trust-home-nft-link {
+  border-color: #3a354b;
+  color: #e8e2ff;
+  background: linear-gradient(145deg, #1d1b29, #151720);
+}
+
+.wallet-shell.wallet-shell .trust-home-nft-link:hover {
+  border-color: #665388;
+  background: linear-gradient(145deg, #29233b, #1b1b27);
+}
+
+.wallet-shell.wallet-shell .trust-home-nft-link svg,
+.wallet-shell.wallet-shell .trust-home-market-link > span > svg {
+  color: #b7a5ff;
+}
+
+.wallet-shell.wallet-shell .trust-home-market-link {
+  border-color: #353142;
+  color: #e8eaf2;
+  background: linear-gradient(145deg, #191a24, #151720);
+}
+
+.wallet-shell.wallet-shell .trust-home-market-link:hover {
+  border-color: #665388;
+  background: linear-gradient(145deg, #252137, #191a24);
+}
+
+.wallet-shell.wallet-shell .trust-home-market-link strong {
+  color: #e8e2ff;
+}
+
+.wallet-shell.wallet-shell .trust-home-market-link small {
+  color: #aaa4bd;
+}
+
+.wallet-shell.wallet-shell .asset-detail-history-note,
+.wallet-shell.wallet-shell .asset-detail-history-more {
+  color: #d3cfdf;
+  background: linear-gradient(145deg, #191a24, #151720);
+}
+
+.wallet-shell.wallet-shell .asset-detail-history-note a,
+.wallet-shell.wallet-shell .asset-detail-links a {
+  color: #d0c3ff;
+  background: linear-gradient(145deg, #211d30e8, #171821e8);
+  box-shadow: inset 0 1px #ffffff14;
+}
+
+.wallet-shell.wallet-shell .asset-detail-history-note a:hover,
+.wallet-shell.wallet-shell .asset-detail-links a:hover {
+  border-color: #8065d6;
+  color: #fff;
+  background: linear-gradient(145deg, #302747, #222031);
+}
+
+.wallet-shell.wallet-shell .asset-detail-links > span {
+  color: #aaa4bd;
+  background: #191a24;
+}
+
+.wallet-shell.wallet-shell .asset-detail-activity-source {
+  color: #89899a !important;
+}
+
+.wallet-shell.wallet-shell .asset-detail-links-section {
+  border-color: #292b36;
+}
+
+.wallet-shell.wallet-shell .trust-home-section-heading > button,
+.wallet-shell.wallet-shell .trust-token-row,
+.wallet-shell.wallet-shell .trust-token-row.is-selected,
+.wallet-shell.wallet-shell .trust-home-nft-link,
+.wallet-shell.wallet-shell .trust-home-market-link {
+  border-color: #292b36;
+  color: #e8eaf2;
+  background: linear-gradient(145deg, #191a24, #151720);
+}
+
+.wallet-shell.wallet-shell .trust-home-section-heading > button:hover,
+.wallet-shell.wallet-shell .trust-token-row:hover,
+.wallet-shell.wallet-shell .trust-home-nft-link:hover,
+.wallet-shell.wallet-shell .trust-home-market-link:hover {
+  border-color: #8065d6;
+  color: #fff;
+  background: linear-gradient(145deg, #302747, #222031);
+}
+
+.wallet-shell.wallet-shell .trust-home-market-link {
+  border-color: #292b36 !important;
+  color: #e8eaf2 !important;
+  background: linear-gradient(145deg, #191a24, #151720) !important;
+}
+
+.bitcoin-watch-panel { width: 100%; margin-top: 20px; padding: 14px; border: 1px solid #e3e8f1; border-radius: 10px; text-align: left; }
+.bitcoin-watch-panel summary { color: #334865; font-size: 11px; font-weight: 700; cursor: pointer; }
+.bitcoin-watch-panel p, .bitcoin-watch-panel label, .bitcoin-watch-panel span, .bitcoin-watch-panel a { font-size: 10px; line-height: 1.5; }
+.bitcoin-watch-panel form { display: grid; gap: 8px; }
+.bitcoin-watch-panel input { width: 100%; padding: 10px; border: 1px solid #dfe7f1; border-radius: 8px; background: #fbfcff; color: #1b2f50; font-size: 11px; }
+.bitcoin-watch-result { display: grid; gap: 7px; margin-top: 14px; }
+.bitcoin-watch-result .mono { overflow-wrap: anywhere; color: #334865; }
+.bitcoin-watch-error { color: #ad364e !important; }
+.wallet-shell .bitcoin-watch-panel { border-color: #4a4658; }
+.wallet-shell .bitcoin-watch-panel summary, .wallet-shell .bitcoin-watch-result .mono { color: #e3e1ee; }
+.wallet-shell .bitcoin-watch-panel input { border-color: #4a4658; background: #10121a; color: #e3e1ee; }
+
+.wallet-shell.wallet-connected-shell .wallet-sidebar {
+  min-height: 0;
+}
+
+.wallet-shell.wallet-connected-shell .wallet-switcher {
+  flex: 1 1 0;
+  min-height: 0;
+  align-content: start;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+.wallet-shell.wallet-connected-shell .wallet-switcher > button {
+  min-height: 32px;
+  gap: 7px;
+  padding: 5px 8px;
+  font-size: 9px;
+}
+
+.wallet-shell.wallet-connected-shell .wallet-switcher > button > small {
+  font-size: 7px;
+}
+
+.wallet-shell.wallet-shell .asset-detail-topbar {
+  position: static;
+  top: auto;
+  z-index: auto;
+}
+
+@media (min-width: 761px) {
+  .wallet-connected-shell.wallet-trust-home-shell .wallet-sidebar {
+    position: sticky;
+    top: 0;
+    flex: 0 0 250px;
+    transform: none;
+    pointer-events: auto;
+    box-shadow: none;
+  }
+
+  .wallet-connected-shell.wallet-trust-home-shell .brand-menu-toggle {
+    display: none;
+  }
+}
+
+.wallet-connected-shell .wallet-topbar:not(.asset-detail-topbar) {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  padding-block: 9px;
+  background: #0c0e14ed;
+  backdrop-filter: blur(14px);
+}
+
+.wallet-connected-shell .wallet-view-tokens .trust-home-asset-list {
+  max-height: 75vh;
+  max-height: 75dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+.wallet-connected-shell .wallet-view-tokens .trust-home-section-heading {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding-block: 10px;
+  background: #0c0e14;
+}
+
+.wallet-connected-shell .wallet-sidebar-header {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+  margin: 1px 5px 24px;
+}
+
+.wallet-connected-shell .wallet-sidebar-header .sidebar-back-button {
+  flex: 0 0 30px;
+  width: 30px;
+  height: 30px;
+  align-self: auto;
+  margin: 0;
+}
+
+.wallet-connected-shell .wallet-sidebar-header .wallet-brand {
+  min-width: 0;
+  gap: 7px;
+  margin: 0;
+  font-size: 12px;
+}
+
+.wallet-connected-shell .wallet-sidebar-header .wallet-brand .brand-mark {
+  width: 30px;
+  height: 30px;
+  flex: 0 0 30px;
+}
+
+.wallet-connected-shell.wallet-asset-detail-shell .asset-detail-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  grid-template-columns: minmax(0, 1fr) 44px;
+  background: #0c0e14ed;
+  backdrop-filter: blur(14px);
+}
+
+@media (max-width: 760px) {
+  .wallet-connected-shell.wallet-trust-home-shell .wallet-sidebar {
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: min(84vw, 290px);
+    height: 100dvh;
+    padding: 24px 16px;
+    border-right: 1px solid #252833;
+    border-bottom: 0;
+    transform: translateX(-102%);
+    box-shadow: 18px 0 55px #0005;
+  }
+
+  .wallet-connected-shell.wallet-trust-home-shell .wallet-sidebar.is-open {
+    transform: translateX(0);
+  }
+
+  .wallet-connected-shell.wallet-trust-home-shell .brand-menu-toggle {
+    display: grid;
+  }
+
+  .wallet-connected-shell .wallet-topbar:not(.asset-detail-topbar) {
+    margin-inline: -14px;
+    padding-inline: 14px;
+  }
+
 }

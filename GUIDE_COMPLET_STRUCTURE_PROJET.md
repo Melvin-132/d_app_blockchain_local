@@ -83,7 +83,7 @@ Chaque sous-dossier d’application suit le même principe :
 
 - `apps/dapp/index.html` : métadonnées HTML et conteneur React du portefeuille.
 - `apps/dapp/src/main.jsx` : point de démarrage React; charge les styles communs et ceux de la DApp.
-- `apps/dapp/src/App.jsx` : interface et orchestration du portefeuille : accueil animé, création avec confirmation de sauvegarde de la phrase, import BIP-39 de 12/15/18/21/24 mots, connexion MetaMask, ouverture d’un wallet enregistré, import de keystore JSON, verrouillage, choix des actifs, soldes, QR de réception, estimation des frais et confirmation des transferts. CYD utilise Sepolia (ETH de test pour ses frais); ETH utilise Ethereum Mainnet (vrais soldes, transactions et frais). Les opérations blockchain sont déléguées à `sepolia.js`; les liens de partage sont fabriqués par `payment-request.js`.
+- `apps/dapp/src/App.jsx` : interface et orchestration du portefeuille : accueil animé, création avec confirmation de sauvegarde de la phrase, import BIP-39 de 12/15/18/21/24 mots, ouverture d’un wallet enregistré, import de keystore JSON, verrouillage, choix des actifs, soldes, sélection du réseau dans Recevoir, QR de l’adresse publique dérivée localement, estimation des frais et confirmation des transferts. Les réseaux proposés à la réception correspondent seulement aux connecteurs actifs. Ethereum et ses ERC-20 partagent l’adresse EVM; BTC, DOGE, SOL et TRX ont des dérivations distinctes. Les clés locales signent EVM, BTC, DOGE, SOL et TRX sans extension de wallet. Les réseaux Mainnet engagent de vrais actifs et frais.
 - `apps/dapp/src/style.css` : styles du portefeuille, de son écran d’accès, des formulaires d’envoi/réception, des historiques, des avertissements et de la navigation mobile.
 - `apps/dapp/public/claydecoin-logo.png` : logo Claydecoin/CYD en PNG avec transparence circulaire, utilisé dans le sélecteur d’actifs et les soldes.
 - `apps/dapp/vite.config.js` : configuration Vite propre à la DApp. Son cache est séparé dans `node_modules/.vite/dapp`; le découpage du bundle isole `ethers` dans un paquet chargé séparément.
@@ -97,28 +97,44 @@ Les trois configurations Vite séparent leurs caches. Cette séparation évite q
 - `src/shared/sepolia.js` — **module blockchain principal des interfaces.** Il configure `ethers` pour Sepolia et Ethereum Mainnet, et fournit notamment :
   - les informations de chaîne et les URL entre interfaces (`CHAIN`);
   - la création, l’import, le déverrouillage et la sauvegarde de wallets chiffrés;
-  - la lecture du solde CYD et de l’ETH Sepolia pour le gas CYD, et la lecture du vrai solde ETH sur Mainnet;
+  - la lecture du solde CYD et de l’ETH Sepolia pour le gas CYD, ainsi que des soldes ETH, USDC, USDT, LINK et UNI sur Ethereum Mainnet; AVAX est lu par `avalanche.js`, BTC depuis l’adresse dérivée localement via Blockstream, DOGE par `utxo-wallet.js`, SOL par `solana-wallet.js` et TRX par `tron-wallet.js`;
   - la lecture des blocs et des événements du token;
   - la recherche d’un bloc, d’une transaction ou d’une adresse;
-  - l’estimation des frais et l’envoi de CYD sur Sepolia (minimum 0,10 CYD) et d’ETH sur Ethereum Mainnet;
+  - l’estimation des frais et l’envoi de CYD sur Sepolia (minimum 0,10 CYD), d’ETH natif et des ERC-20 USDC, USDT, LINK et UNI sur Ethereum Mainnet; AVAX natif est géré par `avalanche.js`, BTC et DOGE par `utxo-wallet.js`, SOL par `solana-wallet.js` et TRX par `tron-wallet.js` avec signature locale. Les frais ERC-20 sont payés en ETH; les frais AVAX en AVAX, BTC en BTC, DOGE en DOGE, SOL en SOL et TRX en TRX;
   - le rafraîchissement de l’historique incluant les événements des derniers blocs pour limiter la latence des notifications.
-  - la connexion à MetaMask, la demande de compte, et le changement/ajout de Sepolia ou Mainnet selon l’actif sélectionné.
+  - la signature EVM dans le wallet local et la connexion aux RPC Sepolia et Ethereum Mainnet.
 
-  CYD utilise le chain ID `11155111` (Sepolia); ETH utilise le chain ID `1` (Ethereum Mainnet). L’adresse et le bloc de déploiement CYD viennent de `contracts/sepolia-deployment.json`; les variables `VITE_CYD_TOKEN_ADDRESS`, `VITE_CYD_DEPLOYMENT_BLOCK`, `VITE_SEPOLIA_RPC_URL` et `VITE_ETHEREUM_MAINNET_RPC_URL` peuvent fournir des valeurs de remplacement. Les opérations ETH Mainnet sont réelles et irréversibles.
+  CYD utilise le chain ID `11155111` (Sepolia); ETH et les quatre ERC-20 configurés utilisent le chain ID `1` (Ethereum Mainnet); AVAX utilise le chain ID `43114` (Avalanche C-Chain). USDC et USDT utilisent 6 décimales; LINK et UNI utilisent 18. L’adresse et le bloc de déploiement CYD viennent de `contracts/sepolia-deployment.json`; les variables `VITE_CYD_TOKEN_ADDRESS`, `VITE_CYD_DEPLOYMENT_BLOCK`, `VITE_SEPOLIA_RPC_URL`, `VITE_ETHEREUM_MAINNET_RPC_URL` et `VITE_AVALANCHE_RPC_URL` peuvent fournir des valeurs de remplacement. Les opérations Mainnet sont réelles et irréversibles; cette DApp reste un prototype non audité.
+
+- `src/shared/avalanche.js` — configure le RPC public Avalanche C-Chain, vérifie le chain ID, lit le solde AVAX, estime les frais en AVAX et signe les transferts natifs avec le wallet EVM local.
+
+- `src/shared/utxo-wallet.js` — dérive les adresses BTC BIP-84 (`m/84'/0'/0'/0/0`) et DOGE BIP-44 (`m/44'/3'/0'/0/0`) depuis le wallet local, valide les adresses Mainnet, lit les UTXO confirmés, estime les frais et signe les transactions localement. La diffusion BTC passe par Blockstream; DOGE utilise BlockCypher et requiert le secret `BLOCKCYPHER_API_TOKEN` dans le Worker Cloudflare pour diffuser la transaction déjà signée.
+
+- `src/shared/bitcoin-watch-address.js` — enregistre par wallet local une ancienne adresse publique BTC à suivre en lecture seule. Elle n’est pas signable depuis la DApp et son solde n’est pas présenté comme disponible pour dépenser.
+
+- `src/shared/solana-wallet.js` — dérive le premier compte SOL de la phrase BIP-39 avec SLIP-0010 Ed25519 (`m/44'/501'/0'/0'`), valide les adresses, vérifie le genesis hash de Solana Mainnet, lit les soldes en lamports et estime les frais. PublicNode est le RPC par défaut, avec repli vers le RPC officiel en cas d’erreur réseau ou HTTP; chaque connexion est vérifiée pour confirmer le genesis hash Mainnet. La transaction est signée localement; le message et la signature sont vérifiés avant diffusion. Aucun wallet externe n’est requis.
+
+- `src/shared/tron-wallet.js` — dérive TRX avec BIP-44 (`m/44'/195'/0'/0/0`), valide les adresses Base58Check, vérifie le bloc genesis Mainnet, lit les soldes en SUN, estime les frais de bande passante et l’activation éventuelle du destinataire, puis signe et vérifie localement la transaction. PublicNode est le RPC par défaut et TronGrid le repli; une diffusion n’est jamais rejouée automatiquement après une réponse réseau incertaine.
 
 - `src/shared/blockscout.js` — client HTTP pour l’API Blockscout Sepolia. Il parcourt les pages de journaux du contrat et ne conserve que les événements `Transfer` correspondant au sujet demandé. Il signale les erreurs HTTP, les réponses mal formées et les curseurs répétés au lieu de présenter ces erreurs comme un historique vide.
 
-- `src/shared/market-data.js` — catalogue crypto/actions et normalisation des cours CoinGecko et du Worker Cloudflare. Il refuse les cours absents ou invalides au lieu d’en fabriquer.
+- `src/shared/market-data.js` — catalogue crypto/actions et normalisation des cours fournis par le Worker Cloudflare. Il refuse les cours absents ou invalides au lieu d’en fabriquer.
 
 - `src/shared/wallet-storage.js` — stockage des keystores chiffrés dans `localStorage`, indexés par adresse. Il supporte plusieurs wallets dans le même profil de navigateur, valide les adresses et les entrées, met à jour un wallet existant sans le dupliquer et migre l’ancien format de stockage `clayde.wallet.keystore` vers `clayde.wallet.keystores`.
 
-- `src/shared/payment-request.js` — construit un lien de réception vers la DApp avec le destinataire, l’actif CYD ou ETH et, facultativement, le montant. Il vérifie le format de l’adresse et refuse un montant invalide, nul ou ayant plus de 18 décimales.
+- `src/shared/wallet-session.js` — conserve uniquement l’adresse et la navigation de l’onglet dans `sessionStorage`; aucune clé privée n’y est stockée. Après rechargement, un wallet local demande à nouveau son mot de passe; ses adresses SOL et TRX sont redérivées après déverrouillage. Les sessions MetaMask héritées sont converties en ouverture du wallet local, sans transfert d’actifs.
 
-- `src/shared/transfer-amount.js` — convertit les montants CYD et ETH en unités exactes `bigint`, applique le minimum de 0,10 CYD et refuse les montants ETH nuls.
+- `src/shared/payment-request.js` — construit un lien de réception vers la DApp avec le destinataire, un actif pris en charge par le format EVM (CYD, ETH, USDC, USDT, LINK, UNI ou AVAX) et, facultativement, le montant. Les adresses SOL, BTC, DOGE et TRX ne sont pas acceptées dans ces liens EVM.
+
+- `src/shared/ethereum-assets.js` — registre des ERC-20 pris en charge sur Ethereum Mainnet avec leurs adresses de contrat et précisions.
+
+- `src/shared/transfer-amount.js` — convertit les montants CYD, ETH, AVAX, SOL, TRX et ERC-20 en unités exactes `bigint`, applique le minimum de 0,10 CYD et refuse les montants nuls ou ayant une précision excessive.
+
+- `src/shared/portfolio-value.js` — calcule une valeur partielle à partir des soldes réseau vérifiés et des cours disponibles. CYD est volontairement exclu du total malgré sa référence d’affichage à 0,50 USD.
 
 - `src/shared/recovery-phrase.js` — normalise une phrase de récupération et accepte les longueurs BIP-39 standards de 12, 15, 18, 21 ou 24 mots; `ethers` vérifie ensuite le checksum BIP-39 et dérive l’adresse.
 
-- `src/shared/wallet-network.js` — change MetaMask vers le réseau demandé (Sepolia pour CYD, Ethereum Mainnet pour ETH), ajoute le réseau s’il est absent et vérifie le chain ID actif avant de poursuivre.
+- `src/shared/wallet-assets.js` — indique quels actifs sont réellement connectés et à quel réseau appartiennent ETH/ERC-20, AVAX, CYD, BTC, DOGE, SOL et TRX. Les actifs HYPE, XRP, ADA et DOT non connectés ne sont plus proposés.
 
 - `src/shared/chain.js` — ancien module d’accès au réseau Besu local, avec le chain ID `20261110`, ses anciennes URL RPC/API et une logique de transferts natifs. **Aucune des trois interfaces actuelles ne l’importe**; la version publiée utilise `sepolia.js`. Le fichier est conservé avec les anciens scripts et ne doit pas être confondu avec la configuration active de Sepolia.
 
@@ -132,7 +148,7 @@ Les trois configurations Vite séparent leurs caches. Cette séparation évite q
 - `contracts/ClaydeToken.sol` — contrat Solidity basé sur `ERC20` d’OpenZeppelin. Il crée le token nommé `Clayde`, symbole `CYD`, et attribue une offre initiale fixe de `1 000 000` CYD au compte qui déploie le contrat. Le contrat ne définit pas de fonction d’émission additionnelle.
 - `contracts/sepolia-deployment.json` — adresse publique du contrat déployé et numéro du bloc de déploiement. Ce fichier n’est pas une clé privée; les interfaces et le workflow GitHub Pages s’en servent pour savoir quel contrat lire.
 
-Le token CYD est un ERC-20 de démonstration déployé sur Sepolia; ses frais sont dus en ETH de test. L’actif ETH de l’application est sur Ethereum Mainnet : les transactions et frais utilisent de vrais ETH.
+Le token CYD est un ERC-20 de démonstration déployé sur Sepolia; ses frais sont dus en ETH de test. Sa valeur de référence est fixe à 0,50 USD pour l’affichage et la conversion dans la devise sélectionnée, mais elle ne constitue pas un cours réel et n’entre pas dans le total du portefeuille. ETH natif et ses ERC-20 configurés sont sur Ethereum Mainnet; AVAX natif est sur Avalanche C-Chain. Leurs transactions utilisent de vrais fonds.
 
 ## 6. Scripts : `scripts/`
 
@@ -155,7 +171,6 @@ Le token CYD est un ERC-20 de démonstration déployé sur Sepolia; ses frais so
 - `scripts/payment-request.test.mjs` — vérifie la création des liens de paiement ainsi que le rejet des adresses et montants invalides.
 - `scripts/recovery-phrase.test.mjs` — vérifie la normalisation et les longueurs de phrase BIP-39 acceptées, dont 24 mots.
 - `scripts/render-deploy.test.mjs` — vérifie que le Genesis peut être construit pour un déploiement hébergé à un validateur sans modifier le paramétrage local QBFT à quatre validateurs.
-- `scripts/wallet-network.test.mjs` — vérifie le basculement MetaMask Mainnet/Sepolia, l’ajout de Sepolia et le signalement d’un changement réseau refusé.
 - `scripts/wallet-storage.test.mjs` — vérifie la migration de l’ancien stockage, la coexistence de plusieurs wallets, la mise à jour sans doublon et l’erreur explicite quand les données enregistrées sont mal formées.
 
 `npm test` exécute ces tests avec le test runner intégré à Node.js (`node --test`). Ce sont des tests de modules et de comportements ciblés, pas un test end-to-end automatisé de chaque clic de l’interface.
@@ -183,7 +198,7 @@ Les clés, fichiers Genesis générés et bases de données Besu restent dans `.
 - `.dockerignore` — exclut les dépendances, builds, données privées/locales et fichiers d’environnement du contexte de construction Docker.
 - `.devcontainer/devcontainer.json` — image Node 22 pour Codespaces/devcontainers, fonctionnalité Docker, port 10000 transféré et `npm ci` après création.
 - `.github/workflows/deploy-pages.yml` — workflow GitHub Actions déclenché par un push sur `main` ou manuellement. Il installe Node, vérifie la configuration du contrat, construit les trois interfaces dans `_site/`, puis publie l’artefact avec GitHub Pages.
-- `cloudflare/stock-quotes/src/index.js` et `cloudflare/stock-quotes/wrangler.toml` — Worker Cloudflare limité aux cours de six symboles Finnhub, avec CORS limité au site GitHub Pages et au développement local. La clé `FINNHUB_API_KEY` doit être enregistrée comme secret Wrangler; elle ne doit jamais être mise dans `VITE_*` ou dans le dépôt.
+- `cloudflare/stock-quotes/src/index.js` et `cloudflare/stock-quotes/wrangler.toml` — Worker Cloudflare limité aux cours de six symboles Finnhub, au proxy crypto autorisé et à la diffusion DOGE. CORS est limité au site GitHub Pages et au développement local. `FINNHUB_API_KEY` et `BLOCKCYPHER_API_TOKEN` doivent être enregistrés comme secrets Wrangler; ne jamais les mettre dans `VITE_*` ou dans le dépôt.
 - `Dockerfile` — construction multi-étape de l’ancien mode conteneurisé : construit les interfaces Vite, récupère Besu puis lance `scripts/render-server.mjs` sous Node. Ce n’est pas le workflow de déploiement GitHub Pages.
 - `render.yaml` — configuration de l’ancien service Docker Render, avec une variable `BESU_GENESIS_ADDRESS`.
 - `vercel.json` — configuration de l’ancien build Vercel : commande `build:vercel`, dossier de sortie `public/` et réécritures vers les trois routes.
@@ -195,8 +210,11 @@ Les clés, fichiers Genesis générés et bases de données Besu restent dans `.
 - `VITE_BLOCKCHAIN_URL`, `VITE_EXPLORER_URL`, `VITE_DAPP_URL` — anciennes URL locales des trois interfaces.
 - `VITE_SEPOLIA_RPC_URL` — RPC utilisé par les interfaces Sepolia; le workflow Pages fournit une valeur RPC publique lors du build.
 - `VITE_ETHEREUM_MAINNET_RPC_URL` — RPC Mainnet pour lire les soldes ETH et diffuser les transferts natifs; valeur publique par défaut `https://ethereum-rpc.publicnode.com`.
+- `VITE_SOLANA_RPC_URL` — RPC Solana Mainnet prioritaire; valeur par défaut `https://solana-rpc.publicnode.com`, avec repli vers `https://api.mainnet-beta.solana.com`. Tout RPC utilisé doit répondre avec le genesis hash officiel Mainnet.
+- `VITE_TRON_RPC_URL` — RPC TRON Mainnet prioritaire; valeur par défaut `https://tron-rpc.publicnode.com`, avec repli vers `https://api.trongrid.io`. Tout RPC utilisé doit répondre avec le bloc genesis officiel Mainnet.
 - `VITE_CYD_TOKEN_ADDRESS`, `VITE_CYD_DEPLOYMENT_BLOCK` — valeurs de remplacement possibles pour le contrat et son bloc. À défaut, l’application lit `contracts/sepolia-deployment.json`.
 - `VITE_STOCK_QUOTES_URL` — URL publique du Worker Cloudflare. L’URL du Worker du projet est la valeur par défaut dans la DApp; cette variable et la variable Actions facultative `STOCK_QUOTES_URL` servent seulement à la remplacer. L’URL est publique, mais la clé Finnhub ne l’est pas.
+- `BLOCKCYPHER_API_TOKEN` — secret Wrangler requis uniquement pour diffuser DOGE via le Worker. Il ne s’agit pas d’une variable de build; la commande `npx wrangler secret put BLOCKCYPHER_API_TOKEN` le demande dans le terminal.
 
 Toute variable `VITE_*` utilisée dans une application web peut être intégrée au JavaScript livré au navigateur et donc visible publiquement. On ne doit jamais y mettre une clé privée, un mot de passe, une phrase de récupération ou un secret d’API.
 
@@ -236,7 +254,14 @@ Le workflow compile chaque application avec son propre chemin de base; cela perm
 | `@vitejs/plugin-react` | Permet à Vite de traiter et compiler le code React/JSX. |
 | `vite` | Serveur de développement et outil de compilation des trois interfaces. |
 | `ethers` | Bibliothèque Ethereum : RPC, adresses, wallets, keystores, contrats, ABI, soldes et transactions. |
-| `qrcode` | Génère dans le navigateur l’image du QR menant à l’écran d’envoi CYD avec le destinataire prérempli. |
+| `@solana/web3.js` | API Solana pour les clés publiques, transactions natives, estimation des frais, messages signés et RPC Mainnet. |
+| `@noble/hashes` | HMAC-SHA512 utilisé par la dérivation SLIP-0010 Ed25519 des comptes Solana. |
+| `bitcoinjs-lib` | Construit, signe et sérialise les transactions Bitcoin/Dogecoin au format PSBT/UTXO. |
+| `bip32` | Dérive les clés HD aux chemins standard des réseaux UTXO. |
+| `bip39` | Vérifie la phrase BIP-39 et dérive localement la graine depuis le wallet déverrouillé. |
+| `ecpair` | Fournit les paires de clés secp256k1 aux signatures BitcoinJS. |
+| `@bitcoinerlab/secp256k1` | Fournit l’interface ECC attendue par BitcoinJS/BIP-32, via `@noble/curves`, sans WebAssembly pour une compatibilité navigateur/Vite. |
+| `qrcode` | Génère les QR de réception pour les adresses et liens de paiement. |
 | `react-icons` | Fournit les icônes de navigation et d’actions importées par les composants React. Les icônes sont rendues en composants SVG; le projet n’a pas besoin d’un dossier de photos pour ces icônes. |
 | `@openzeppelin/contracts` | Implémentation standard et réutilisée du contrat ERC-20 importée par `ClaydeToken.sol`. |
 | `solc` | Compilateur Solidity utilisé par `scripts/deploy-cyd.mjs`. |
@@ -293,10 +318,10 @@ Les builds Vite sont écrits dans `apps/blockchain/dist/`, `apps/explorer/dist/`
 - Les données locales de Besu, clés de validateurs, fichiers générés et sauvegardes sont exclus par `.gitignore`. Ne les ajoutez pas manuellement au dépôt.
 - Le wallet de la DApp est lié au stockage local du navigateur utilisé. Il ne se synchronise pas automatiquement sur l’ordinateur d’une autre personne; pour l’importer, il faut son keystore chiffré et son mot de passe ou sa phrase de récupération. Une adresse publique seule ne permet pas de signer.
 - Le faucet PK910 demande du travail de calcul avant de réclamer des ETH Sepolia. Ce calcul utilise les ressources de l’ordinateur et le fournisseur peut appliquer des limites, notamment par adresse IP; le nombre de demandes quotidiennes n’est pas garanti.
-- Le code utilise des services publics externes (RPC Sepolia et Blockscout). Une panne, une limite ou une indisponibilité de ces services peut empêcher l’affichage des données sans que le build du site soit en panne.
+- Le code utilise des services publics externes (RPC Sepolia, Solana Mainnet, Blockscout, Blockstream et BlockCypher) et un Worker Cloudflare pour diffuser DOGE. Une panne, une limite ou une indisponibilité de ces services peut empêcher l’affichage ou la diffusion sans que le build du site soit en panne.
 - `node_modules/` se recrée avec `npm ci`; il n’est pas nécessaire de le copier à l’encadreur. Les dossiers `dist/`, `public/` et `_site/` sont des résultats de build, pas les sources maîtresses.
-- Le projet est un prototype pédagogique sur un réseau de test. Sepolia ETH et les CYD de démonstration n’ont pas de valeur réelle; ne réutilisez jamais une phrase de récupération contenant des fonds réels.
+- Le projet reste un prototype pédagogique non audité. Sepolia ETH et les CYD de démonstration n’ont pas de valeur réelle; BTC, DOGE, ETH, ERC-20, AVAX et SOL Mainnet engagent de vrais actifs. N’utilisez pas une phrase déjà utilisée pour conserver des fonds importants et n’y stockez pas de sommes importantes.
 
 ## 13. Résumé en une phrase
 
-Pour la version actuelle : **`apps/` contient les écrans, `src/shared/sepolia.js` relie ces écrans à Sepolia, `contracts/` décrit le token CYD, `scripts/` automatise les tâches, et `.github/workflows/deploy-pages.yml` construit puis publie les trois interfaces.** Les éléments `network/besu/`, `src/shared/chain.js` et plusieurs scripts de démo sont l’ancien environnement local Besu.
+Pour la version actuelle : **`apps/` contient les écrans, `src/shared/sepolia.js` signe les réseaux EVM avec le wallet local, `src/shared/utxo-wallet.js` dérive et signe BTC/DOGE localement, `src/shared/bitcoin-watch-address.js` permet de suivre une ancienne adresse BTC sans clé, `src/shared/solana-wallet.js` dérive et signe SOL localement, `src/shared/tron-wallet.js` dérive et signe TRX localement, `contracts/` décrit le token CYD, `scripts/` automatise les tâches, et `.github/workflows/deploy-pages.yml` construit puis publie les trois interfaces.** Aucun wallet externe n’est requis; les éléments `network/besu/`, `src/shared/chain.js` et plusieurs scripts de démo sont l’ancien environnement local Besu.

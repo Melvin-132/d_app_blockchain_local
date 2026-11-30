@@ -14,7 +14,10 @@ export default defineConfig({
     rolldownOptions: {
       output: {
         codeSplitting: {
-          groups: [{ name: 'ethers', test: /node_modules[\\/]ethers[\\/]/ }],
+          groups: [
+            { name: 'ethers', test: /node_modules[\\/]ethers[\\/]/ },
+            { name: 'tronweb', test: /node_modules[\\/]tronweb[\\/]/ },
+          ],
         },
       },
     },
